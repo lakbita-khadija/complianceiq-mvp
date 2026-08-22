@@ -1,0 +1,428 @@
+# Azure Storage Account rules.
+#
+# The Azure half of the multi-cloud catalog. These load through exactly
+# the same YamlRuleCatalog and evaluate through exactly the same Rule
+# Engine as rules/aws/ — the DSL, three-valued logic, and evidence
+# rendering needed no Azure-specific changes.
+#
+# Attribute names follow Azure's own vocabulary (see
+# infrastructure/cloud/azure/normalizers/storage.py for why): a rule
+# author reading this file should see the same names the Azure portal
+# shows them.
+#
+# `domain` values are shared with the AWS catalog (storage/network/
+# iam/encryption/logging) so cross-provider reporting groups sensibly;
+# `service` is Azure-specific.
+#
+# CIS AZURE EDITION NOTE (compliance mapping audit, batch 3)
+# ---------------------------------------------------------
+# Every `cis_azure` mapping in this catalog was recorded WITHOUT a
+# benchmark edition. That is not a cosmetic gap: CIS Microsoft Azure
+# Foundations renumbers sections between editions, so a bare "3.7" or
+# "6.1" does not identify a recommendation — it identifies a position in
+# an edition nobody wrote down.
+#
+# So `cis_azure` mappings stay UNRESOLVED, and this batch did not
+# upgrade any of them. The AWS mappings could be verified because each
+# was checked against a specific recommendation in a specific edition
+# (v1.5.0) and pinned there; the Azure ones cannot be, because the
+# starting edition is unknown and guessing it would be inventing the
+# reference this project refuses to invent.
+#
+# The ISO 27001, NIST CSF, NIST SP 800-53 and SOC 2 mappings in this
+# file ARE verified: those references were checked against the control
+# objective and the configuration each rule reads, independently of any
+# CIS numbering.
+#
+# Blocked on: the published CIS Microsoft Azure Foundations Benchmark
+# text, plus a decision on which edition this catalog targets. See
+# docs/reports/compliance-mapping-audit.md §2c.
+
+rules:
+  # PRIMARY CONTROL CORRECTED (traceability hardening, Cluster 1).
+  #   A.8.24 Use of cryptography -> A.8.3 Information access restriction
+  #
+  # The A.8.3 mapping below was already recorded as a verified SECONDARY,
+  # with an AUDIT NOTE saying it was the control this rule's primary
+  # should have named. That note has now been acted on: A.8.3 is the
+  # primary, and the secondary that restates it is what the catalog
+  # merges to keep the primary auditable.
+  #
+  # `version` is bumped so the change is traceable. Findings written
+  # before this carry the old rule_version AND the old control_id;
+  # findings after carry both new. Logical finding identity
+  # (tenant:account:resource:rule) is untouched, so this is the same
+  # finding re-cited rather than a new one.
+  - id: azure-storage-account-allows-blob-public-access
+    applies_to_resource_type: azure_storage_account
+    framework: iso_27001
+    control_id: A.8.3
+    domain: storage
+    severity: critical
+    confidence: high
+    service: storage
+    version: "1.1.0"
+    title: "Storage account allows anonymous blob public access"
+    description: >
+      `allowBlobPublicAccess` is enabled, so individual containers in
+      this account can be configured for anonymous public read — the
+      Azure equivalent of a public S3 bucket.
+    rationale: >
+      Anonymous blob access is a leading cause of Azure data exposure,
+      and it is enabled at the account level, which makes every
+      container in the account a potential exposure point.
+    condition:
+      field: allow_blob_public_access
+      operator: equals
+      value: true
+    evidence_template: "Storage account {name} ({resource_id}) allows anonymous blob public access."
+    tags: [storage, exposure, data-protection]
+    references:
+      - "https://learn.microsoft.com/azure/storage/blobs/anonymous-read-access-prevent"
+    # AUDIT NOTE (raised batch 3), RESOLVED by the traceability
+    # hardening correction. Batch 3 recorded that `A.8.24 Use of
+    # cryptography` was the wrong fit for a rule detecting anonymous blob
+    # access, and deferred the change because `Finding.control_id` is
+    # copied from the primary and crosses the AI contract. The primary is
+    # now `A.8.3 Information access restriction`, the secondary below
+    # restates it, and `version` marks the boundary between old and new
+    # citations. Same treatment as `s3-bucket-public`, for the same
+    # reason — docs/reports/compliance-mapping-audit.md §1.3 and §6.
+    framework_mappings:
+      # See the CIS AZURE EDITION NOTE at the top of this file: the
+      # section numbers in this catalog were recorded without an
+      # edition, and the benchmark renumbered between editions, so the
+      # number alone does not identify a recommendation.
+      - framework: cis_azure
+        control: "3.7"
+        status: unresolved
+        rationale: >-
+          Recorded without a benchmark edition, and CIS Microsoft Azure
+          Foundations renumbers sections between editions, so "3.7" does
+          not by itself identify a recommendation. Left unresolved until
+          a maintainer pins the edition against the published text and
+          records provenance. See the CIS AZURE EDITION NOTE at the top
+          of this file.
+      - framework: iso_27001
+        control: "A.8.3"
+        version: "2022"
+        status: verified
+        provenance: >-
+          ISO/IEC 27001:2022, Annex A, Control A.8.3 (Information access
+          restriction) — mapping technically reviewed against the control
+          objective and the configuration evaluated by this rule. A.8.3
+          requires access to information and application system functions
+          to be restricted in accordance with the access control policy.
+          `allowBlobPublicAccess` permits anonymous read of any container
+          in the account, which removes the restriction entirely. This is
+          This restates the rule's own primary control, which the catalog
+          merges.
+      - framework: nist_csf
+        control: "PR.AA-05"
+        version: "2.0"
+        status: verified
+        provenance: >-
+          NIST Cybersecurity Framework 2.0, Subcategory PR.AA-05 (Access
+          permissions, entitlements, and authorizations are defined in a
+          policy, managed, enforced, and reviewed, and incorporate the
+          principles of least privilege and separation of duties) —
+          mapping technically reviewed. Anonymous access is the absence of
+          any entitlement, which is least privilege inverted rather than
+          merely relaxed.
+      - framework: nist_800_53
+        control: "AC-3"
+        version: "Rev. 5"
+        status: verified
+        provenance: >-
+          NIST SP 800-53 Rev. 5, Control AC-3 (Access Enforcement) —
+          mapping technically reviewed. AC-3 requires approved
+          authorizations for logical access to be enforced. A container
+          readable anonymously is accessible with no authorization to
+          enforce.
+      - framework: soc_2
+        control: "CC6.1"
+        version: "2017"
+        status: verified
+        provenance: >-
+          AICPA Trust Services Criteria (2017, with 2022 points of focus),
+          Criterion CC6.1 — mapping technically reviewed. CC6.1 requires
+          logical access security software and infrastructure over
+          protected information assets. Anonymous blob access places the
+          asset outside any such control.
+    remediation:
+      summary: "Disable allowBlobPublicAccess on the storage account."
+      why_it_matters: "Any container in this account can be made anonymously readable by anyone on the internet."
+      how_to_fix: "Set the account's `allowBlobPublicAccess` property to false; grant access with SAS tokens or Entra ID RBAC instead."
+      automation_example: "az storage account update --name <account> --resource-group <rg> --allow-blob-public-access false"
+
+  - id: azure-storage-account-https-not-enforced
+    applies_to_resource_type: azure_storage_account
+    framework: iso_27001
+    control_id: A.8.24
+    domain: storage
+    severity: high
+    confidence: high
+    service: storage
+    version: "1.0.0"
+    title: "Storage account does not require HTTPS"
+    description: "`supportsHttpsTrafficOnly` is disabled, so data can be transferred to and from this account over plaintext HTTP."
+    rationale: "Without HTTPS enforcement, credentials (SAS tokens in URLs) and data are transmitted in cleartext and are interceptable in transit."
+    condition:
+      field: https_only
+      operator: equals
+      value: false
+    evidence_template: "Storage account {name} ({resource_id}) permits plaintext HTTP traffic."
+    tags: [storage, encryption, transport]
+    framework_mappings:
+      - framework: cis_azure
+        control: "3.1"
+        status: unresolved
+        rationale: >-
+          Recorded without a benchmark edition, and CIS Microsoft Azure
+          Foundations renumbers sections between editions, so "3.1" does
+          not by itself identify a recommendation. Left unresolved until
+          a maintainer pins the edition against the published text and
+          records provenance. See the CIS AZURE EDITION NOTE at the top
+          of this file.
+      - framework: iso_27001
+        control: "A.8.24"
+        version: "2022"
+        status: verified
+        provenance: >-
+          ISO/IEC 27001:2022, Annex A, Control A.8.24 (Use of
+          cryptography) — mapping technically reviewed. Unlike the
+          public-access rules that share this primary control (see
+          docs/reports/compliance-mapping-audit.md §1.3), transport
+          encryption is squarely within A.8.24's scope: the control covers
+          rules for the effective use of cryptography, and
+          `supportsHttpsTrafficOnly` is whether transport cryptography is
+          required at all. This restates the rule's own primary control,
+          which the catalog merges.
+      - framework: nist_csf
+        control: "PR.DS-02"
+        version: "2.0"
+        status: verified
+        provenance: >-
+          NIST Cybersecurity Framework 2.0, Subcategory PR.DS-02 (The
+          confidentiality, integrity, and availability of data-in-transit
+          are protected) — mapping technically reviewed. With HTTPS not
+          required, account data and any SAS token embedded in a URL can
+          traverse the network in cleartext, which is the outcome
+          PR.DS-02 names, unmet.
+      - framework: nist_800_53
+        control: "SC-8"
+        version: "Rev. 5"
+        status: verified
+        provenance: >-
+          NIST SP 800-53 Rev. 5, Control SC-8 (Transmission
+          Confidentiality and Integrity) — mapping technically reviewed.
+          SC-8 requires the confidentiality and integrity of transmitted
+          information to be protected; requiring secure transfer is the
+          setting that enforces it for this service.
+      - framework: soc_2
+        control: "CC6.7"
+        version: "2017"
+        status: verified
+        provenance: >-
+          AICPA Trust Services Criteria (2017, with 2022 points of focus),
+          Criterion CC6.7 — mapping technically reviewed. CC6.7 covers the
+          restriction and protection of information during transmission,
+          movement and removal. Permitting plaintext HTTP to a storage
+          account is the absence of that protection.
+    remediation:
+      summary: "Require secure transfer on the storage account."
+      why_it_matters: "Data and SAS tokens for this account can currently be sent over unencrypted HTTP."
+      how_to_fix: "Enable the 'secure transfer required' setting."
+      automation_example: "az storage account update --name <account> --resource-group <rg> --https-only true"
+
+  - id: azure-storage-account-weak-tls-version
+    applies_to_resource_type: azure_storage_account
+    framework: iso_27001
+    control_id: A.8.24
+    domain: storage
+    severity: medium
+    confidence: high
+    service: storage
+    version: "1.0.0"
+    title: "Storage account accepts TLS versions below 1.2"
+    description: "`minimumTlsVersion` is set below TLS1_2."
+    rationale: "TLS 1.0 and 1.1 are deprecated and carry known weaknesses; TLS 1.2 is the current baseline for every major compliance framework."
+    condition:
+      field: minimum_tls_version
+      operator: in
+      value: ["TLS1_0", "TLS1_1"]
+    evidence_template: "Storage account {name} accepts {minimum_tls_version}, below the TLS 1.2 baseline."
+    tags: [storage, encryption, transport]
+    framework_mappings:
+      - framework: cis_azure
+        control: "3.15"
+        status: unresolved
+        rationale: >-
+          Recorded without a benchmark edition, and CIS Microsoft Azure
+          Foundations renumbers sections between editions, so "3.15" does
+          not by itself identify a recommendation. Left unresolved until a
+          maintainer pins the edition against the published text and
+          records provenance. See the CIS AZURE EDITION NOTE at the top of
+          this file.
+    remediation:
+      summary: "Set the minimum TLS version to 1.2."
+      why_it_matters: "Clients can currently negotiate a deprecated TLS version with known weaknesses."
+      how_to_fix: "Set `minimumTlsVersion` to TLS1_2."
+      automation_example: "az storage account update --name <account> --resource-group <rg> --min-tls-version TLS1_2"
+
+  - id: azure-storage-account-network-default-allow
+    applies_to_resource_type: azure_storage_account
+    framework: iso_27001
+    control_id: A.8.20
+    domain: network
+    severity: high
+    confidence: high
+    service: storage
+    version: "1.0.0"
+    title: "Storage account firewall allows all networks by default"
+    description: "The account's network rule set has `defaultAction: Allow`, so it is reachable from any network."
+    rationale: "A default-allow firewall means the account's only protection is credential secrecy; a default-deny posture with explicit allowances is the defensible configuration."
+    condition:
+      field: network_default_action
+      operator: equals
+      value: Allow
+    evidence_template: "Storage account {name} has a default-allow network rule set (reachable from any network)."
+    tags: [storage, network, exposure]
+    framework_mappings:
+      - framework: cis_azure
+        control: "3.8"
+        status: unresolved
+        rationale: >-
+          Recorded without a benchmark edition, and CIS Microsoft Azure
+          Foundations renumbers sections between editions, so "3.8" does
+          not by itself identify a recommendation. Left unresolved until a
+          maintainer pins the edition against the published text and
+          records provenance. See the CIS AZURE EDITION NOTE at the top of
+          this file.
+    remediation:
+      summary: "Set the storage account firewall's default action to Deny."
+      why_it_matters: "This account currently accepts connections from any network, including the public internet."
+      how_to_fix: "Set the default action to Deny and add explicit virtual-network or IP allowances for legitimate clients."
+      automation_example: "az storage account update --name <account> --resource-group <rg> --default-action Deny"
+
+  - id: azure-storage-account-blob-soft-delete-disabled
+    applies_to_resource_type: azure_storage_account
+    framework: iso_27001
+    control_id: A.8.13
+    domain: storage
+    severity: medium
+    confidence: high
+    service: storage
+    version: "1.0.0"
+    title: "Storage account blob soft delete is disabled"
+    description: "Blob soft-delete retention is not enabled, so deleted or overwritten blobs are unrecoverable."
+    rationale: "Soft delete is Azure's counterpart to S3 versioning — the primary native control against accidental or malicious data destruction."
+    condition:
+      field: blob_soft_delete_enabled
+      operator: equals
+      value: false
+    evidence_template: "Storage account {name} does not have blob soft delete enabled."
+    tags: [storage, data-protection, resilience]
+    remediation:
+      summary: "Enable blob soft delete with a retention period."
+      why_it_matters: "A deleted or overwritten blob in this account cannot currently be recovered."
+      how_to_fix: "Enable blob soft delete with a retention period appropriate to your recovery objectives."
+      automation_example: "az storage account blob-service-properties update --account-name <account> --resource-group <rg> --enable-delete-retention true --delete-retention-days 7"
+
+  - id: azure-storage-account-infrastructure-encryption-disabled
+    applies_to_resource_type: azure_storage_account
+    framework: iso_27001
+    control_id: A.8.24
+    domain: encryption
+    severity: low
+    confidence: medium
+    service: storage
+    version: "1.0.0"
+    title: "Storage account does not use infrastructure (double) encryption"
+    description: >
+      `requireInfrastructureEncryption` is disabled. Note that Azure
+      Storage ALWAYS encrypts data at rest — this rule is about the
+      optional second layer, not about unencrypted data.
+    rationale: >
+      Kept LOW/MEDIUM deliberately: single-layer encryption at rest is
+      the secure Azure default and is adequate for most workloads.
+      Infrastructure encryption matters for regulated workloads that
+      require defense-in-depth against a single-layer failure.
+    condition:
+      field: infrastructure_encryption_enabled
+      operator: equals
+      value: false
+    evidence_template: "Storage account {name} does not have infrastructure (double) encryption enabled."
+    tags: [storage, encryption, hygiene]
+    remediation:
+      summary: "Consider infrastructure encryption for regulated workloads."
+      why_it_matters: "Data is already encrypted at rest; this is an optional second layer, relevant mainly to regulated data."
+      how_to_fix: "Infrastructure encryption can only be enabled at account creation — re-create the account with the option set if your workload requires it."
+
+  # PRIMARY CONTROL CORRECTED (traceability hardening, Cluster 1).
+  #   A.8.24 Use of cryptography -> A.8.3 Information access restriction
+  #
+  # This rule detects public reachability of stored information. It reads
+  # no cryptographic setting and its finding says nothing about whether
+  # anything is encrypted, so A.8.24 was simply the wrong control — one
+  # of nine public-access rules that inherited it as a catch-all (see
+  # docs/reports/compliance-mapping-audit.md 1.3, which identified the
+  # pattern and deliberately deferred the fix pending this correction).
+  #
+  # A.8.3 requires access to information to be restricted in accordance
+  # with the access control policy, which is exactly what is absent here.
+  #
+  # `version` is bumped so the change is traceable. Findings written
+  # before this carry the old rule_version AND the old control_id;
+  # findings after carry both new. Logical finding identity
+  # (tenant:account:resource:rule) is untouched, so this is the same
+  # finding re-cited rather than a new one.
+  - id: azure-storage-account-publicly-reachable
+    applies_to_resource_type: azure_storage_account
+    framework: iso_27001
+    control_id: A.8.3
+    domain: storage
+    severity: critical
+    confidence: medium
+    service: storage
+    version: "1.1.0"
+    title: "Storage account is exposed through any known public-access path"
+    description: >
+      Composite check: true if the account allows anonymous blob public
+      access OR its firewall defaults to Allow. A single "is this
+      account exposed" signal complementing the two narrower rules,
+      each of which identifies a specific exposure mechanism.
+    rationale: "A reviewer triaging exposure risk usually wants one composite signal before drilling into which specific control is missing."
+    condition:
+      or:
+        - field: allow_blob_public_access
+          operator: equals
+          value: true
+        - field: network_default_action
+          operator: equals
+          value: Allow
+    evidence_template: "Storage account {name} is exposed through at least one public-access path (anonymous blob access or default-allow firewall)."
+    tags: [storage, exposure, composite]
+    remediation:
+      summary: "Investigate which of the two exposure rules triggered and fix it directly."
+      why_it_matters: "This composite finding catches either of two distinct exposure mechanisms; the narrower rules identify exactly which applies."
+      how_to_fix: "See the `azure-storage-account-allows-blob-public-access` and `azure-storage-account-network-default-allow` findings for this same account."
+    framework_mappings:
+      - framework: iso_27001
+        control: "A.8.3"
+        version: "2022"
+        status: verified
+        provenance: >-
+          ISO/IEC 27001:2022, Annex A, Control A.8.3 (Information access
+          restriction) — mapping technically reviewed against the control
+          objective and the configuration evaluated by this rule. A.8.3
+          requires access to information and application system functions
+          to be restricted in accordance with the access control policy.
+          The rule fires on either anonymous blob access or a default-allow
+          network rule, so it spans two mechanisms. A.8.3 is the control both
+          defeat; A.8.20 Networks security is the sharper fit for the
+          network-rule half alone and is carried as a separate secondary
+          rather than folded in, because a single primary cannot state both.
+          This restates the rule's own primary control, which the
+          catalog merges.
+

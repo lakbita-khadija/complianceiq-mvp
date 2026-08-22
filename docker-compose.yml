@@ -1,0 +1,120 @@
+# ComplianceIQ — full local development stack.
+#
+#     cp .env.example .env
+#     python scripts/generate-dev-keys.py
+#     docker compose up --build
+#
+# Then: frontend http://localhost:5173
+#       Core     http://localhost:8000/docs
+#       AI       http://localhost:8100/docs
+#
+# Development only. One instance per service, a throwaway database
+# password, and Postgres exposed on loopback for psql access — none of
+# which belongs in production. See README §23.
+
+name: complianceiq
+
+services:
+  postgres:
+    image: postgres:16.13-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-complianceiq}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-complianceiq-local-dev}
+      POSTGRES_DB: ${POSTGRES_DB:-complianceiq}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-complianceiq} -d ${POSTGRES_DB:-complianceiq}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Applies migrations once, then exits. Separate from the API so that
+  # scaling the API to N replicas does not run N concurrent migrations
+  # against the same database.
+  migrate:
+    build:
+      context: ./backend/core-service
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      COMPLIANCEIQ_DB_HOST: postgres
+      COMPLIANCEIQ_DB_USER: ${COMPLIANCEIQ_DB_USER:-complianceiq}
+      COMPLIANCEIQ_DB_PASSWORD: ${COMPLIANCEIQ_DB_PASSWORD:-complianceiq-local-dev}
+      COMPLIANCEIQ_DB_NAME: ${COMPLIANCEIQ_DB_NAME:-complianceiq}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # The token authority. Everything else only verifies what it signs.
+  core:
+    build:
+      context: ./backend/core-service
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      COMPLIANCEIQ_DB_HOST: postgres
+      COMPLIANCEIQ_DB_USER: ${COMPLIANCEIQ_DB_USER:-complianceiq}
+      COMPLIANCEIQ_DB_PASSWORD: ${COMPLIANCEIQ_DB_PASSWORD:-complianceiq-local-dev}
+      COMPLIANCEIQ_DB_NAME: ${COMPLIANCEIQ_DB_NAME:-complianceiq}
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?run `python scripts/generate-dev-keys.py` first}
+      JWT_ISSUER: ${JWT_ISSUER:-complianceiq-core}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-complianceiq}
+      JWT_KEY_ID: ${JWT_KEY_ID:-core-1}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  # Verifies Core-issued RS256 tokens with the public half of the SAME
+  # key pair (CIQ_JWT_PUBLIC_KEY). It never mints tokens of its own.
+  ai:
+    build:
+      context: ./backend/ai-service
+    ports:
+      - "127.0.0.1:8100:8000"
+    environment:
+      CIQ_ENVIRONMENT: ${CIQ_ENVIRONMENT:-local}
+      CIQ_JWT_PUBLIC_KEY: ${CIQ_JWT_PUBLIC_KEY:?run `python scripts/generate-dev-keys.py` first}
+      CIQ_JWT_ISSUER: ${CIQ_JWT_ISSUER:-complianceiq-core}
+      CIQ_JWT_AUDIENCE: ${CIQ_JWT_AUDIENCE:-complianceiq}
+      CIQ_CORS_ORIGINS: ${CIQ_CORS_ORIGINS:-http://localhost:5173}
+      CIQ_CORE_CLIENT: ${CIQ_CORE_CLIENT:-http}
+      CIQ_CORE_API_BASE_URL: ${CIQ_CORE_API_BASE_URL:-http://core:8000}
+      CIQ_LLM_PRIMARY_PROVIDER: ${CIQ_LLM_PRIMARY_PROVIDER:-fake}
+      CIQ_ANTHROPIC_API_KEY: ${CIQ_ANTHROPIC_API_KEY:-}
+      CIQ_OPENAI_API_KEY: ${CIQ_OPENAI_API_KEY:-}
+      CIQ_OPENAI_BASE_URL: ${CIQ_OPENAI_BASE_URL:-}
+      CIQ_VECTOR_STORE: ${CIQ_VECTOR_STORE:-memory}
+      CIQ_KNOWLEDGE_AUTOLOAD: ${CIQ_KNOWLEDGE_AUTOLOAD:-true}
+      # The React app is the product's only UI; the AI Service's own
+      # bundled debug SPA stays off, and dev-login stays off because the
+      # Core is the sole token authority.
+      CIQ_SERVE_FRONTEND: ${CIQ_SERVE_FRONTEND:-false}
+      CIQ_ENABLE_DEV_LOGIN: ${CIQ_ENABLE_DEV_LOGIN:-false}
+      CIQ_PORT: "8000"
+    depends_on:
+      - core
+
+  # Vite bakes VITE_* in at BUILD time, so these are build args rather
+  # than environment: they must be URLs the BROWSER can reach, which is
+  # why they are localhost and not Docker service names.
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
+        VITE_AI_API_BASE_URL: ${VITE_AI_API_BASE_URL:-http://localhost:8100}
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      - core
+      - ai
+
+volumes:
+  postgres-data:

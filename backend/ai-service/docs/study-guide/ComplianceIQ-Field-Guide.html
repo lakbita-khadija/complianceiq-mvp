@@ -1,0 +1,946 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ComplianceIQ — Field Guide</title>
+<style>
+  :root{
+    --ink:#0f1b30; --ink2:#33455f; --muted:#6b7a93; --line:#dce3ee;
+    --brand:#2563eb; --brand2:#0891b2; --accent:#0d9488;
+    --crit:#dc2626; --high:#ea580c; --med:#d97706; --low:#0284c7; --ok:#16a34a;
+    --codebg:#0f1b30; --codeink:#e6edf7;
+    --box:#f5f8fd; --boxline:#dbe6f5;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-print-color-adjust:exact; print-color-adjust:exact;}
+  body{font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--ink);
+       font-size:10.6px; line-height:1.5; margin:0;}
+  h1,h2,h3,h4{color:var(--ink); line-height:1.2; margin:0 0 .35em;}
+  h1{font-size:20px; letter-spacing:-.01em;}
+  h2{font-size:16.5px; color:var(--brand); border-bottom:2px solid var(--line); padding-bottom:5px; margin-top:6px;}
+  h3{font-size:13px; color:var(--ink); margin-top:12px;}
+  h4{font-size:11.2px; color:var(--brand2); margin-top:9px; text-transform:none;}
+  p{margin:.35em 0;}
+  a{color:var(--brand); text-decoration:none;}
+  code{font-family:"SF Mono",ui-monospace,Consolas,monospace; font-size:9.4px; background:#eef3fb; color:#0b3a8f; padding:.5px 4px; border-radius:4px;}
+  strong{color:var(--ink);}
+  ul,ol{margin:.3em 0 .5em; padding-left:18px;}
+  li{margin:2px 0;}
+  small{color:var(--muted);}
+
+  /* Layout */
+  .page{padding:0 6px;}
+  .pb{break-before:page;}
+  .avoid{break-inside:avoid;}
+
+  /* Cover */
+  .cover{height:960px; break-after:page; display:flex; flex-direction:column; justify-content:center;
+    background:linear-gradient(150deg,#0a1122 0%, #10233f 55%, #0b2c3a 100%); color:#eaf1fb; padding:64px 54px; margin:0 -6px;}
+  .cover .kick{letter-spacing:.34em; font-size:12px; color:#7fd4e8; text-transform:uppercase;}
+  .cover h1{color:#fff; font-size:52px; margin:14px 0 8px; letter-spacing:-.02em;}
+  .cover .sub{font-size:19px; color:#b9cbe6; max-width:560px;}
+  .cover .badge{display:inline-block; margin-top:26px; padding:9px 16px; border:1px solid #33507a; border-radius:999px; font-size:13px; color:#cfe0f5;}
+  .cover .foot{margin-top:auto; font-size:12px; color:#8aa0c0;}
+  .cover .mark{width:64px;height:64px;border-radius:16px;background:linear-gradient(135deg,#3b82f6,#22d3ee);display:flex;align-items:center;justify-content:center;margin-bottom:20px;}
+
+  /* Callouts */
+  .box{background:var(--box); border:1px solid var(--boxline); border-left:4px solid var(--brand);
+       border-radius:8px; padding:9px 12px; margin:9px 0;}
+  .box .lab{font-weight:700; font-size:9.6px; letter-spacing:.03em; display:block; margin-bottom:3px;}
+  .must{border-left-color:var(--crit); background:#fef4f4;} .must .lab{color:var(--crit);}
+  .why{border-left-color:var(--accent); background:#f0fbf8;} .why .lab{color:var(--accent);}
+  .code-c{border-left-color:#7c3aed; background:#f7f4fe;} .code-c .lab{color:#7c3aed;}
+  .warn{border-left-color:var(--high); background:#fff6ef;} .warn .lab{color:var(--high);}
+  .rem{border-left-color:#0284c7; background:#eff8ff;} .rem .lab{color:#0284c7;}
+  .say{border-left-color:#0d9488; background:#eefbf7;} .say .lab{color:#0d9488;}
+  .concept{border-left-color:#2563eb; background:#eff4fe;} .concept .lab{color:#2563eb;}
+
+  /* Tables */
+  table{width:100%; border-collapse:collapse; margin:8px 0; font-size:9.5px;}
+  th{background:#eaf1fb; color:#123; text-align:left; padding:5px 7px; border:1px solid var(--line); font-size:9px; text-transform:uppercase; letter-spacing:.02em;}
+  td{padding:5px 7px; border:1px solid var(--line); vertical-align:top;}
+  tr:nth-child(even) td{background:#f8fafd;}
+  .st{font-weight:700; font-size:8.4px; padding:1px 6px; border-radius:4px; white-space:nowrap;}
+  .s-impl{background:#dcfce7;color:#166534;} .s-part{background:#fef3c7;color:#92400e;}
+  .s-fut{background:#e5e9f0;color:#475569;} .s-no{background:#fee2e2;color:#991b1b;}
+
+  /* Code + flow diagrams */
+  pre{background:var(--codebg); color:var(--codeink); border-radius:8px; padding:11px 13px; overflow:auto;
+      font-family:"SF Mono",ui-monospace,Consolas,monospace; font-size:8.9px; line-height:1.5; margin:8px 0;}
+  pre.flow{background:#0c1830; color:#cfe0f5;}
+  pre .c{color:#7fd4e8;} pre .g{color:#86efac;} pre .y{color:#fde68a;} pre .r{color:#fca5a5;} pre .m{color:#c4b5fd;} pre .d{color:#8aa0c0;}
+
+  /* Diagram boxes */
+  .layers{margin:10px 0;}
+  .layer{border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:5px 0; background:#fff; position:relative;}
+  .layer b{font-size:11px;} .layer small{display:block; color:var(--muted);}
+  .l-pres{border-left:5px solid #7c3aed;} .l-app{border-left:5px solid #2563eb;}
+  .l-dom{border-left:5px solid #0d9488;} .l-inf{border-left:5px solid #ea580c;}
+  .arrow-d{text-align:center; color:var(--muted); font-size:13px; margin:-2px 0;}
+
+  .tag{display:inline-block; font-size:8.2px; font-weight:700; padding:1px 6px; border-radius:4px; background:#eef3fb; color:#2563eb;}
+
+  /* TOC */
+  .toc{columns:2; column-gap:26px; font-size:9.8px;}
+  .toc .h{font-weight:700; color:var(--brand); display:block; margin:8px 0 3px; break-after:avoid;}
+  .toc div{margin:1.5px 0; color:var(--ink2);}
+  .toc .n{color:var(--muted);}
+
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .grid3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;}
+  .card{border:1px solid var(--line); border-radius:8px; padding:8px 10px; background:#fff;}
+  .kpi{font-size:22px; font-weight:800; color:var(--brand);}
+  .hourbar{background:linear-gradient(135deg,#0a1122,#12345a); color:#eaf1fb; border-radius:10px; padding:14px 18px; margin:2px 0 12px;}
+  .hourbar .t{font-size:20px; font-weight:800; color:#fff;}
+  .hourbar .m{font-size:11px; color:#a9c0de;}
+  hr{border:0; border-top:1px solid var(--line); margin:12px 0;}
+  .qa{margin:7px 0; padding-bottom:6px; border-bottom:1px dotted var(--line);}
+  .qa .q{font-weight:700; color:var(--ink);}
+  .qa .short{color:var(--accent);}
+  .qa .where{font-size:8.8px; color:var(--muted);}
+</style>
+</head>
+<body>
+
+<!-- ============================ COVER ============================ -->
+<section class="cover">
+  <div class="mark"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#04121f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg></div>
+  <div class="kick">The 4-Hour Field Guide</div>
+  <h1>ComplianceIQ</h1>
+  <div class="sub">Understand, explain, and defend the entire system — from the browser to the AI/RAG pipeline, authentication, and infrastructure — as if you built it from scratch.</div>
+  <div class="badge">Built from the real repository · grounded in actual files, classes &amp; endpoints</div>
+  <div class="foot">Enterprise multi-tenant GRC AI subsystem · Clean Architecture · Ports &amp; Adapters · v0.1.0<br>Study time: 4 hours · Target: full technical defense</div>
+</section>
+
+<!-- ============================ HOW TO USE ============================ -->
+<section class="page">
+<h1>How to use this guide</h1>
+<p>This is not documentation to skim — it is a <strong>study plan</strong>. It is built directly from the ComplianceIQ code: every claim points to a real file, class, or endpoint. Work through it in four one-hour blocks. Each hour opens with <em>what to understand, what to skip, what to memorize, and what you must be able to explain afterward</em>.</p>
+
+<div class="box must"><span class="lab">🔥 THE ONE-SENTENCE PITCH (memorize this first)</span>
+ComplianceIQ is a <strong>multi-tenant GRC AI service</strong> that takes cloud-compliance <em>findings</em> and, through a single hardened <strong>AI Gateway</strong> and a <strong>grounded RAG pipeline</strong>, explains them, maps controls across frameworks, quantifies financial risk, and proposes fixes — <strong>every AI claim is cited and verified, or the system abstains</strong>. It never scans clouds and never auto-applies fixes; the Core Service owns those.</div>
+
+<h3>Legend — the markers you'll see</h3>
+<table>
+<tr><th>Marker</th><th>Meaning</th><th>Marker</th><th>Meaning</th></tr>
+<tr><td>🔥 <strong>MUST KNOW</strong></td><td>Memorize; you will be asked this</td><td>💡 <strong>WHY?</strong></td><td>The reasoning / trade-off behind a decision</td></tr>
+<tr><td>🔍 <strong>CODE</strong></td><td>Where it lives in the repo</td><td>🗣️ <strong>HOW TO EXPLAIN IT</strong></td><td>A ready-to-say sentence for a reviewer</td></tr>
+<tr><td>⚠️ <strong>IMPORTANT</strong></td><td>Easy to get wrong / subtle</td><td>🎯 <strong>REMEMBER</strong></td><td>A fact to carry into the interview</td></tr>
+<tr><td>🧠 <strong>CONCEPT</strong></td><td>Generic idea, briefly, before the project's use</td><td>⚙️ <strong>DETAIL</strong></td><td>Deeper technical mechanics</td></tr>
+</table>
+
+<h3>The 4-hour schedule</h3>
+<table>
+<tr><th>Hour</th><th>Focus</th><th>You will be able to…</th></tr>
+<tr><td><strong>Hour 1</strong><br><small>0:00–1:00</small></td><td><strong>Big picture &amp; architecture</strong> — what it is, the layers, the dependency rule, the startup trace</td><td>Draw the architecture, name every directory's job, trace <code>python -m complianceiq</code></td></tr>
+<tr><td><strong>Hour 2</strong><br><small>1:00–2:00</small></td><td><strong>Backend, AI &amp; RAG</strong> — domain, the AI Gateway, providers, the RAG pipeline, LangGraph, agents, grounding</td><td>Explain how a finding becomes a grounded, cited answer</td></tr>
+<tr><td><strong>Hour 3</strong><br><small>2:00–3:00</small></td><td><strong>Frontend, API &amp; auth</strong> — the SPA, same-origin serving, the endpoint map, the JWT flow</td><td>Explain how the browser talks to the backend and how auth is enforced</td></tr>
+<tr><td><strong>Hour 4</strong><br><small>3:00–4:00</small></td><td><strong>End-to-end flows, testing &amp; defense</strong> — 9 user flows, the test suite, config, then the interview drills</td><td>Trace any user action end to end and answer supervisor questions</td></tr>
+</table>
+<p><small>The last 30 minutes of Hour 4 are a dedicated <strong>revision cheat sheet</strong> (§17) — read it right before you present.</small></p>
+
+<div class="box rem"><span class="lab">🎯 REMEMBER — the numbers that impress</span>
+<strong>282 tests pass</strong> · <strong>mypy --strict</strong> clean on domain+application · <strong>4/4 import-linter contracts</strong> kept · <strong>ruff + black</strong> clean · CI runs all of it on every push. Coverage gate ≈ 85%+. These prove the architecture is <em>enforced</em>, not just described.</div>
+</section>
+
+<!-- ============================ TOC ============================ -->
+<section class="page pb">
+<h1>Table of contents</h1>
+<div class="toc">
+  <span class="h">Hour 1 — Big Picture &amp; Architecture</span>
+  <div>1.1 What ComplianceIQ is (and isn't)</div>
+  <div>1.2 Concept primers (API, JWT, RAG, LangGraph)</div>
+  <div>1.3 The project hierarchy</div>
+  <div>1.4 Directory responsibility map</div>
+  <div>1.5 The architecture &amp; the dependency rule</div>
+  <div>1.6 Startup trace — <span class="n">python -m complianceiq</span></div>
+
+  <span class="h">Hour 2 — Backend, AI &amp; RAG</span>
+  <div>2.1 The domain layer</div>
+  <div>2.2 The AI Gateway (the choke point)</div>
+  <div>2.3 Providers &amp; routing</div>
+  <div>2.4 The RAG pipeline</div>
+  <div>2.5 LangGraph workflows</div>
+  <div>2.6 Bounded agents &amp; tools</div>
+  <div>2.7 Grounding, citations &amp; abstention</div>
+  <div>2.8 Prompts &amp; injection defense</div>
+  <div>2.9 The AI request, end to end</div>
+
+  <span class="h">Hour 3 — Frontend, API &amp; Auth</span>
+  <div>3.1 Authentication &amp; the JWT flow</div>
+  <div>3.2 The endpoint map</div>
+  <div>3.3 The frontend architecture</div>
+  <div>3.4 Same-origin serving</div>
+
+  <span class="h">Hour 4 — Flows, Testing &amp; Defense</span>
+  <div>4.1 Nine end-to-end user flows</div>
+  <div>4.2 Testing &amp; validation</div>
+  <div>4.3 Configuration, dependencies &amp; running it</div>
+  <div>4.4 File-by-file mental model</div>
+  <div>4.5 Implemented vs Partial vs Future</div>
+
+  <span class="h">Defense &amp; Revision</span>
+  <div>5.1 50+ interview questions</div>
+  <div>5.2 File-identification quiz</div>
+  <div>5.3 The 30-minute revision cheat sheet</div>
+  <div>5.4 30 concepts you must know</div>
+  <div>5.5 20 files you must understand</div>
+  <div>5.6 20 questions you must answer</div>
+</div>
+</section>
+
+<!-- ==================================================================== -->
+<!-- HOUR 1                                                                -->
+<!-- ==================================================================== -->
+<section class="page pb">
+<div class="hourbar"><div class="t">HOUR 1 — Big Picture &amp; Architecture</div>
+<div class="m">Goal: draw the system, name every directory's job, and trace startup line by line.</div></div>
+
+<div class="grid3">
+<div class="box concept" style="margin:0"><span class="lab">✅ UNDERSTAND</span>What the product does, the four layers, the dependency rule, and the boot sequence.</div>
+<div class="box warn" style="margin:0"><span class="lab">⏭️ SKIP FOR NOW</span>Individual RAG/agent internals (Hour 2) and frontend code (Hour 3).</div>
+<div class="box must" style="margin:0"><span class="lab">🔥 MEMORIZE</span>The layer diagram, the 4 import contracts, and the startup chain <code>__main__ → asgi → composition</code>.</div>
+</div>
+
+<h2>1.1 What ComplianceIQ is (and isn't)</h2>
+<p>ComplianceIQ is the <strong>AI subsystem</strong> of a larger GRC (Governance, Risk &amp; Compliance) platform. A separate <strong>Core Service</strong> scans clouds, runs a rule engine, owns tenants, and issues login tokens. <strong>This service consumes the Core's findings and adds intelligence on top.</strong></p>
+
+<div class="grid2">
+<div class="card"><b style="color:var(--ok)">✔ What it DOES</b>
+<ul>
+<li>Explains a finding in plain language, <strong>with verified citations</strong></li>
+<li>Answers compliance questions (Copilot), grounded or abstains</li>
+<li>Maps a control to equivalents across frameworks</li>
+<li>Proposes remediation (Terraform) — <strong>never applied automatically</strong></li>
+<li>Correlates findings into systemic risk; quantifies exposure in MAD</li>
+<li>Drafts executive reports</li>
+</ul></div>
+<div class="card"><b style="color:var(--crit)">✘ What it does NOT do</b>
+<ul>
+<li>Scan clouds or run the rule engine (Core Service does)</li>
+<li>Issue login tokens — it only <strong>verifies</strong> them</li>
+<li>Write to the Core's tables (read-only consumer)</li>
+<li>Auto-apply any fix (human approves in the Core)</li>
+<li>Invent facts — if sources don't cover it, it abstains</li>
+</ul></div>
+</div>
+
+<div class="box must"><span class="lab">🔥 THE FOUR NON-NEGOTIABLE RULES (these define the whole design)</span>
+<strong>1. Tenant isolation</strong> — every query, cache key, and log line is scoped by <code>tenant_id</code>.
+<strong>2. Remediation is never auto-applied</strong> — <code>approved</code> is structurally forced to <code>false</code>.
+<strong>3. Grounding</strong> — every AI claim is cited and verified, or the system abstains.
+<strong>4. Prompt-injection defense</strong> — untrusted text is scanned at the gateway before any model sees it.
+<br>🗣️ <em>"Those four rules are enforced in code — I can point to the exact file for each."</em></div>
+
+<h2>1.2 Concept primers — only what you need</h2>
+<div class="grid2">
+<div class="box concept"><span class="lab">🧠 API</span>A contract for programs to talk over HTTP. ComplianceIQ exposes a <strong>JSON REST API</strong> under <code>/api/v1/…</code> built with <strong>FastAPI</strong>. The browser calls it; the server answers with JSON.</div>
+<div class="box concept"><span class="lab">🧠 JWT (JSON Web Token)</span>A signed, tamper-proof token carrying <em>claims</em> (who you are, your tenant). ComplianceIQ <strong>verifies</strong> it on every protected call — it trusts the signature, not the caller.</div>
+<div class="box concept"><span class="lab">🧠 RAG (Retrieval-Augmented Generation)</span>Instead of letting the LLM answer from memory, you <strong>retrieve</strong> real source passages first and make the model answer <em>only</em> from them. This is how ComplianceIQ stays grounded and citable.</div>
+<div class="box concept"><span class="lab">🧠 LangGraph</span>A library for building AI workflows as a <strong>state graph</strong> (nodes + edges). ComplianceIQ uses it so steps like "retrieve → generate → or abstain" are explicit, inspectable branches, not hidden <code>if</code>s.</div>
+<div class="box concept"><span class="lab">🧠 Port &amp; Adapter</span>A <strong>port</strong> is an interface (a promise: "something can verify a token"). An <strong>adapter</strong> is a concrete implementation. Business code depends on the port, so you can swap adapters (fake ↔ real) without touching logic.</div>
+<div class="box concept"><span class="lab">🧠 Clean Architecture</span>Code in concentric layers; dependencies point <strong>inward</strong> only. The business core knows nothing about FastAPI, Postgres, or Anthropic — those are outer details plugged in at one place.</div>
+</div>
+
+<h2>1.3 The project hierarchy</h2>
+<div class="box code-c"><span class="lab">🔍 CODE — the real tree (top level)</span></div>
+<pre class="flow"><span class="c">ComplianceIQ/</span>
+├── <span class="y">src/complianceiq/</span>        <span class="d"># the Python package (the backend)</span>
+│   ├── <span class="g">domain/</span>              <span class="d"># pure business types &amp; rules (no I/O)</span>
+│   ├── <span class="g">application/</span>         <span class="d"># use cases: gateway, graphs, agents, RAG orchestration</span>
+│   ├── <span class="g">infrastructure/</span>      <span class="d"># adapters: providers, auth, core client, stores, http</span>
+│   ├── <span class="g">presentation/</span>        <span class="d"># FastAPI routers, schemas, error handlers</span>
+│   ├── <span class="m">composition.py</span>       <span class="d"># THE composition root — wires everything</span>
+│   ├── <span class="m">asgi.py</span>              <span class="d"># app = build_app()  (what uvicorn imports)</span>
+│   └── <span class="m">__main__.py</span>          <span class="d"># python -m complianceiq  → runs uvicorn</span>
+├── <span class="y">frontend/</span>                <span class="d"># framework-free SPA (served at / by FastAPI)</span>
+│   ├── index.html · assets/css/styles.css
+│   └── assets/js/  (api, auth, store, router, app, pages/*)
+├── <span class="y">tests/</span>                   <span class="d"># 282 tests: unit/domain, application, infra, presentation…</span>
+├── <span class="y">corpus/frameworks/</span>       <span class="d"># the knowledge base: 5 framework JSON files</span>
+├── <span class="y">prompts/</span>                 <span class="d"># 7 versioned prompt templates (*.prompt)</span>
+├── <span class="y">scripts/</span>                 <span class="d"># ingest_corpus, evaluate_ai, mint_dev_token</span>
+├── <span class="y">docs/</span>                    <span class="d"># ARCHITECTURE, API, RAG, AGENTS, ADRs, frontend/*, mastery/*</span>
+├── <span class="y">migrations/</span>              <span class="d"># 0001_knowledge_pgvector.sql (optional pgvector)</span>
+├── pyproject.toml · requirements.txt · Dockerfile · docker-compose.yml
+└── .github/workflows/ci.yml · .importlinter · .env.example</pre>
+
+<div class="box rem"><span class="lab">🎯 REMEMBER — the shape in one breath</span>
+Four backend layers under <code>src/complianceiq/</code> (<span class="tag">domain</span> <span class="tag">application</span> <span class="tag">infrastructure</span> <span class="tag">presentation</span>), wired by one <code>composition.py</code>, fronted by a <code>frontend/</code> SPA the same app serves, backed by a <code>corpus/</code> knowledge base and <code>prompts/</code>.</div>
+
+<h2>1.4 Directory responsibility map</h2>
+<p>For each directory: <em>what it is · what it depends on · what breaks without it.</em></p>
+<table>
+<tr><th>Directory</th><th>Layer</th><th>Responsibility</th><th>Depends on</th><th>If removed…</th></tr>
+<tr><td><code>domain/</code></td><td>Business core</td><td>Entities (Finding, EnrichedFinding…), value objects (Severity, Citation), <strong>ports</strong> (interfaces), pure <strong>policies</strong> (grounding, prompt_safety, tenant_isolation)</td><td><strong>Nothing</strong> (only stdlib + pydantic)</td><td>The whole system loses its vocabulary and rules — everything imports it</td></tr>
+<tr><td><code>application/</code></td><td>Use cases</td><td>The AI Gateway, LangGraph workflows, bounded agents, tools, the RAG orchestration (retrieval/fusion/context)</td><td>domain (ports only)</td><td>No orchestration — routers would have nothing to call</td></tr>
+<tr><td><code>infrastructure/</code></td><td>Adapters</td><td>Concrete implementations: LLM providers, JWT verifiers, Core client, vector/keyword stores, HTTP middleware, config, logging</td><td>domain + application ports</td><td>Ports have no implementations — nothing real happens</td></tr>
+<tr><td><code>presentation/</code></td><td>Delivery</td><td>FastAPI app factory, routers (health, ai, findings, dev_auth), wire schemas, error handlers, the DI <code>Container</code> protocol</td><td>application + domain (never infrastructure)</td><td>No HTTP surface — the API disappears</td></tr>
+<tr><td><code>composition.py</code></td><td>Root</td><td>The <em>only</em> file importing both infrastructure &amp; presentation; builds concretes, assembles the container, builds the app</td><td>everything</td><td>Nothing is wired — the app can't start</td></tr>
+<tr><td><code>frontend/</code></td><td>Client</td><td>The SPA (dashboard, findings, copilot…); served at <code>/</code></td><td>the API (HTTP)</td><td>No UI; API still works</td></tr>
+<tr><td><code>corpus/frameworks/</code></td><td>Data</td><td>The compliance knowledge base (ISO 27001, NIST CSF, SOC 2, Loi 05-20, DNSSI)</td><td>—</td><td>RAG has nothing to retrieve; answers abstain</td></tr>
+<tr><td><code>prompts/</code></td><td>Assets</td><td>7 versioned prompt templates loaded at startup</td><td>—</td><td>Graphs can't build prompts</td></tr>
+<tr><td><code>tests/</code></td><td>Validation</td><td>276 test functions across all layers + import-contract checks</td><td>the whole package</td><td>No safety net; CI can't prove correctness</td></tr>
+</table>
+
+<h2>1.5 The architecture &amp; the dependency rule</h2>
+<div class="box"><span class="lab" style="color:var(--brand)">🏛️ ARCHITECTURE = Clean Architecture + Ports &amp; Adapters + a single Composition Root</span>
+Dependencies point <strong>inward</strong>. Outer layers know about inner ones; inner layers never know about outer ones.</div>
+
+<div class="layers">
+  <div class="layer l-pres"><b>PRESENTATION</b> <span class="tag">FastAPI</span><small>routers/ai.py · findings.py · health.py · app.py · schemas.py · container.py (Container protocol)</small></div>
+  <div class="arrow-d">▼ depends on</div>
+  <div class="layer l-app"><b>APPLICATION</b> <span class="tag">use cases</span><small>gateway/ai_gateway.py · graphs/* (LangGraph) · agents/* · tools/* · knowledge/* (retrieval, fusion, context)</small></div>
+  <div class="arrow-d">▼ depends on (ports only)</div>
+  <div class="layer l-dom"><b>DOMAIN</b> <span class="tag">pure core</span><small>entities/* · value_objects/* · ports/* (LLMProvider, TokenVerifier, CoreClient, RateLimiter…) · policies/* (grounding, prompt_safety, tenant_isolation)</small></div>
+  <div class="arrow-d">▲ implemented by</div>
+  <div class="layer l-inf"><b>INFRASTRUCTURE</b> <span class="tag">adapters</span><small>providers/* (fake, anthropic, openai) · auth/* (HS256, RS256) · core/* (stub, http) · knowledge/* (vector, keyword, rerank) · http/* · config/settings.py</small></div>
+</div>
+
+<div class="box why"><span class="lab">💡 WHY domain must not depend on infrastructure</span>
+So the business rules can be tested with <strong>zero mocks, no network, no database</strong>, and so you can swap Anthropic for a fake provider, or Postgres for an in-memory store, <strong>without changing a line of business logic</strong>. Presentation and infrastructure are <em>sibling adapters</em> that never import each other — they only meet at the composition root.</div>
+
+<div class="box must"><span class="lab">🔥 THE 4 ENFORCED CONTRACTS (import-linter, in <code>.importlinter</code>)</span>
+<strong>1.</strong> <code>application → domain</code>, never the reverse.
+<strong>2.</strong> Domain imports no inner layers <em>and no frameworks</em> (no FastAPI/SQLAlchemy in domain).
+<strong>3.</strong> Application imports no outer layers or frameworks.
+<strong>4.</strong> <strong>presentation and infrastructure must not import each other.</strong>
+<br>These run in CI (<code>lint-imports</code>). 🗣️ <em>"The architecture isn't a diagram — it's a test that fails the build if violated."</em></div>
+
+<h2>1.6 Startup trace — what <code>python -m complianceiq</code> really does</h2>
+<div class="box code-c"><span class="lab">🔍 CODE — the real execution path (verified in the files)</span></div>
+<pre class="flow"><span class="y">$ python -m complianceiq</span>
+      │
+      ▼  <span class="c">src/complianceiq/__main__.py</span>  → main()
+         reads get_settings(); calls <span class="g">uvicorn.run("complianceiq.asgi:app", host, port,</span>
+         <span class="g">log_config=None, access_log=False)</span>   <span class="d"># structlog owns logging</span>
+      │
+      ▼  <span class="c">src/complianceiq/asgi.py</span>
+         <span class="g">app = build_app()</span>   <span class="d"># module-level ASGI object uvicorn imports by string</span>
+      │
+      ▼  <span class="c">composition.build_app(settings)</span>   <span class="d"># THE wiring</span>
+         1. configure_logging()                 <span class="d"># structlog</span>
+         2. container = <span class="g">build_container(settings)</span>   <span class="d"># see below</span>
+         3. app = <span class="g">create_app(container, on_startup=[_seed_corpus])</span>
+         4. include dev-auth router  <span class="d"># only if LOCAL &amp; enabled</span>
+         5. add middleware: RequestSizeLimit → Metrics → CorrelationId
+         6. <span class="g">_mount_frontend(app)</span>   <span class="d"># StaticFiles at "/" if frontend/ exists</span>
+      │
+      ▼  <span class="c">build_container()</span> constructs, in order:
+         AI Gateway → Knowledge stack (RAG) → Agent suite → TokenVerifier
+         → Core client → Observability → Readiness   <span class="d"># a frozen ApplicationContainer</span>
+      │
+      ▼  <span class="c">presentation/app.py create_app()</span>
+         FastAPI(lifespan) · app.state.container = container
+         register_exception_handlers() · include health + ai + findings routers
+      │
+      ▼  <span class="c">ASGI lifespan startup</span>  → _seed_corpus() ingests corpus/ if store empty
+      │
+      ▼  <span class="g">Application ready — serving on http://0.0.0.0:8000</span></pre>
+
+<div class="grid2">
+<div class="box why"><span class="lab">💡 WHY a single composition root?</span>Instead of scattered globals or a service locator, the <em>entire</em> dependency graph is visible in <strong>one file</strong>. Tests reconfigure it by passing a different <code>Settings</code>. It is the only place allowed to import both infrastructure and presentation.</div>
+<div class="box warn"><span class="lab">⚠️ IMPORTANT — verifier auto-selection</span>Inside <code>build_container</code>, if <code>jwt_public_key</code> looks like a JWK, it builds the <strong>RS256</strong> verifier; otherwise the <strong>HS256</strong> verifier. Same <code>TokenVerifier</code> port either way — callers never know which.</div>
+</div>
+
+<div class="box say"><span class="lab">🗣️ HOW TO EXPLAIN STARTUP IN 20 SECONDS</span>
+"<code>python -m complianceiq</code> runs uvicorn against <code>asgi:app</code>, which is <code>build_app()</code> in the composition root. That wires the object graph — gateway, RAG stack, agents, auth, Core client — into an immutable container, builds the FastAPI app, attaches middleware, mounts the frontend, and on startup seeds the corpus. One file, <code>composition.py</code>, is the single source of wiring truth."</div>
+</section>
+
+<!-- ==================================================================== -->
+<!-- HOUR 2                                                                -->
+<!-- ==================================================================== -->
+<section class="page pb">
+<div class="hourbar"><div class="t">HOUR 2 — Backend, AI &amp; RAG</div>
+<div class="m">Goal: explain how a finding becomes a grounded, cited answer — gateway, providers, RAG, graphs, agents.</div></div>
+
+<div class="grid3">
+<div class="box concept" style="margin:0"><span class="lab">✅ UNDERSTAND</span>The AI Gateway's order of checks, the RAG pipeline steps, and the retrieve→generate→abstain graph.</div>
+<div class="box warn" style="margin:0"><span class="lab">⏭️ SKIP</span>The exact math of RRF/MMR; know <em>what</em> each step does, not the formula.</div>
+<div class="box must" style="margin:0"><span class="lab">🔥 MEMORIZE</span>Gateway check order · RAG pipeline (6 steps) · "cite → verify → abstain".</div>
+</div>
+
+<h2>2.1 The domain layer — the vocabulary</h2>
+<p>Everything here is <strong>pure</strong>: unit-testable with no mocks. Two base models set the tone (<code>domain/_base.py</code>): <code>FrozenModel</code> (immutable value objects/contracts) and <code>DomainModel</code> (mutable entities). Both use <code>extra="forbid"</code> — an unexpected field is an <em>error</em>, not silently dropped (a security posture).</p>
+<table>
+<tr><th>Type</th><th>File</th><th>What it is</th></tr>
+<tr><td><code>Finding</code> / <code>EnrichedFinding</code></td><td>entities/finding.py</td><td>A compliance verdict on a resource; enriched adds <code>explanation</code>, <code>citations</code>, <code>citation_verified</code></td></tr>
+<tr><td><code>CopilotAnswer</code></td><td>entities/copilot.py</td><td>A grounded answer + <code>citations</code> + <code>citation_verified</code> + <code>abstained</code></td></tr>
+<tr><td><code>RemediationProposal</code></td><td>entities/remediation.py</td><td>Terraform + justification; <code>approved</code> <strong>forced false</strong> by a validator (rule 2)</td></tr>
+<tr><td><code>ControlMapping</code> / <code>FinancialRiskAssessment</code> / <code>ReportDraft</code></td><td>entities/*</td><td>Cross-framework map · MAD exposure range · executive summary</td></tr>
+<tr><td><code>Citation</code>, <code>Severity</code>, <code>Framework</code>…</td><td>value_objects/*</td><td>The atoms — a citation is framework + control_id + reference</td></tr>
+<tr><td><strong>Ports</strong> (ABCs)</td><td>ports/*</td><td><code>LLMProvider</code>, <code>TokenVerifier</code>, <code>CoreClient</code>, <code>RateLimiter</code>, <code>ResponseCache</code>, <code>UsageLedger</code>, <code>Clock</code>, <code>MetricsSink</code>…</td></tr>
+<tr><td><strong>Policies</strong> (pure fns)</td><td>policies/*</td><td><code>grounding</code> (verify_citations) · <code>prompt_safety</code> (scan_for_injection) · <code>tenant_isolation</code> (assert_same_tenant) · <code>financial_model</code> · <code>iac_safety</code></td></tr>
+</table>
+<div class="box why"><span class="lab">💡 WHY two request types?</span><code>LLMRequest</code> names only a <em>task</em> (e.g. REASONING); <code>ProviderRequest</code> names a concrete <em>model</em>. The router picks the model, so no workflow ever hardcodes one. Model selection lives in exactly one place.</div>
+
+<h2>2.2 The AI Gateway — the single choke point <span class="tag">MUST KNOW</span></h2>
+<div class="box code-c"><span class="lab">🔍 CODE</span><code>application/gateway/ai_gateway.py</code> (class <code>AIGateway</code>, ~426 lines). Nothing else talks to a provider directly.</div>
+<p>Because there is exactly <strong>one door</strong> to every model call, all cross-cutting concerns are enforced in one place — in a deliberate, security-first order.</p>
+<pre class="flow"><span class="c">AIGateway.generate(request, auth)</span>
+  ┌─ PRE-FLIGHT (cheap, protective — run BEFORE spending anything) ─┐
+  │ 1. rate_limiter.acquire(tenant)        <span class="d"># fair use, per tenant</span>
+  │ 2. enforce_budget(tenant)              <span class="d"># BudgetExceededError if over</span>
+  │ 3. scan_untrusted(request)             <span class="d"># prompt-injection scan (rule 4)</span>
+  └────────────────────────────────────────────────────────────────┘
+  4. require_route(task)     <span class="d"># RoutingTable → ordered [primary, fallback…]</span>
+  5. cache.get(key)          <span class="d"># tenant-scoped, content-addressed → HIT returns free</span>
+  6. for spec in candidates:
+       skip if provider missing OR circuit-breaker OPEN
+       run_with_retry( provider.generate )   <span class="d"># backoff + jitter + timeout</span>
+       on ProviderError → breaker.record_failure(); try next fallback
+       on success → breaker.record_success(); cost = spec.cost.cost_for(...)
+                    ledger.record(UsageEvent); cache.set(...); return
+  7. all failed → raise ProviderError("all candidates failed")</pre>
+<div class="grid3">
+<div class="box"><b>Circuit breaker</b><small>One per provider. CLOSED→OPEN after N failures→HALF_OPEN after cooldown. Stops hammering a dead provider.</small></div>
+<div class="box"><b>Retry + jitter</b><small>Exponential backoff with full jitter, injected <code>Sleeper</code> → deterministic in tests. Never retries a safety error.</small></div>
+<div class="box"><b>Cache key</b><small><code>ai:completion:{tenant}:{sha256(...)}</code> — tenant in the key ⇒ no cross-tenant leak (rule 1).</small></div>
+</div>
+<div class="box say"><span class="lab">🗣️ HOW TO EXPLAIN THE GATEWAY</span>"Every model call goes through one hardened gateway. In order: rate-limit, budget, injection-scan, then cache, then a routed model with retries, circuit-breaking, and cost accounting. It depends only on domain ports, so it's fully testable with a fake provider."</div>
+
+<h2>2.3 Providers &amp; routing</h2>
+<table>
+<tr><th>Piece</th><th>File</th><th>Role</th></tr>
+<tr><td><code>LLMProvider</code> port</td><td>domain/ports/llm.py</td><td>The interface: generate / stream / embed / count_tokens</td></tr>
+<tr><td><code>FakeProvider</code></td><td>infrastructure/providers/fake.py</td><td><strong>Default</strong> — deterministic, no network, no keys ⇒ whole system runs offline</td></tr>
+<tr><td><code>AnthropicProvider</code></td><td>providers/anthropic_provider.py</td><td>Claude (primary when selected; SDK imported lazily)</td></tr>
+<tr><td><code>OpenAICompatibleProvider</code></td><td>providers/openai_compatible.py</td><td>Secondary/fallback + embeddings via httpx</td></tr>
+<tr><td><code>RoutingTable</code></td><td>application/gateway/routing.py</td><td>Task → ordered [primary, fallback…]; models are <strong>data</strong> (<code>ModelSpec</code>), not <code>if</code>s</td></tr>
+</table>
+<div class="box rem"><span class="lab">🎯 REMEMBER</span>"Add a model or a fallback = add a <code>ModelSpec</code> to the routing table. <strong>Configuration, not code.</strong> The default <code>fake</code> provider is why the demo and all 282 tests run with no API keys and no network."</div>
+
+<h2>2.4 The RAG pipeline <span class="tag">MUST KNOW</span></h2>
+<div class="box code-c"><span class="lab">🔍 CODE</span><code>application/knowledge/retrieval.py</code> → <code>HybridRetriever.retrieve()</code>. Supporting: <code>fusion.py</code> (RRF + MMR), <code>context_assembly.py</code>, infra stores (<code>vector_store_memory</code>, <code>keyword_index_memory</code>, <code>reranker_lexical</code>).</p></div>
+<pre class="flow"><span class="c">query</span> ─┬─► <span class="y">1. Semantic search</span>  (vector store)     <span class="d"># meaning / paraphrase</span>
+        └─► <span class="y">2. Lexical search</span>   (keyword/BM25)     <span class="d"># exact terms &amp; control IDs</span>
+                    │
+                    ▼ <span class="y">3. Reciprocal Rank Fusion (RRF)</span>  <span class="d"># merge two ranked lists fairly</span>
+                    ▼ <span class="y">4. Rerank</span>  (lexical reranker, top_k)  <span class="d"># sharpen ordering</span>
+                    ▼ <span class="y">5. MMR select</span>  (diversity, top_k)     <span class="d"># cut near-duplicates</span>
+                    ▼ <span class="y">6. Score threshold</span> ──► if nothing passes ⇒ <span class="r">ABSTAIN</span>
+                    ▼
+             <span class="g">ranked, relevant chunks → context assembly (token-budgeted)</span></pre>
+<div class="grid2">
+<div class="box why"><span class="lab">💡 WHY hybrid (semantic + lexical)?</span>Semantic search understands paraphrase but misses exact identifiers; keyword search nails "PR.AA-01" but misses meaning. Fusing both gives recall <em>and</em> precision. Compliance is full of exact control IDs — you need lexical.</div>
+<div class="box warn"><span class="lab">⚠️ IMPORTANT — the abstain step is structural</span>The score threshold (step 6) is what makes "I don't know" a first-class outcome. If nothing is relevant, retrieval returns empty ⇒ the graph routes to the <em>abstain</em> node. This is rule 3 in action.</div>
+</div>
+<div class="box"><span class="lab">⚙️ DETAIL — embedding-identity guard &amp; stores</span>Vectors from different embedding models are incomparable; the store guards against mixing them. Default store is <strong>in-memory</strong>; <code>CIQ_VECTOR_STORE=pgvector</code> swaps in Postgres+pgvector behind the same <code>VectorStore</code> port (offline suite tests SQL/mapping only — see ADR-0011).</div>
+
+<h2>2.5 LangGraph workflows</h2>
+<div class="box code-c"><span class="lab">🔍 CODE</span><code>application/graphs/</code>: <code>enrichment · copilot · remediation · mapping · report · financial</code> (+ <code>_common.py</code>). Each builds a <code>StateGraph</code>.</div>
+<p>A workflow is modelled as an explicit graph so branches (especially <em>abstain</em>) are first-class, inspectable edges — not hidden conditionals.</p>
+<pre class="flow"><span class="c">EnrichmentGraph._build()</span>  <span class="d"># enrichment.py</span>
+   START ──► <span class="y">retrieve</span> ──►(<span class="m">_route</span>)──┬─► <span class="y">generate</span> ──► END   <span class="d"># chunks found</span>
+                                    └─► <span class="y">abstain</span>  ──► END   <span class="d"># nothing relevant</span>
+   State: EnrichmentState(TypedDict)   ·   checkpointer = MemorySaver()</pre>
+<div class="box"><span class="lab">⚙️ DETAIL — nodes are injected bound methods</span>Each node (<code>_retrieve</code>, <code>_generate</code>, <code>_abstain</code>) is a method that calls the retriever, the gateway (<code>generate</code>), and the grounding policy. The conditional edge <code>_route</code> returns <code>"generate"</code> or <code>"abstain"</code> based on whether chunks were retrieved. <code>report</code> and <code>financial</code> graphs are simpler (no retrieval — financial is deterministic first, then narrated).</div>
+
+<h2>2.6 Bounded agents &amp; tools</h2>
+<div class="box code-c"><span class="lab">🔍 CODE</span><code>application/agents/</code> (<code>base.py</code> = <code>BoundedAgent</code>, + 6 agents + <code>suite.py</code>); <code>application/tools/</code> (<code>registry</code>, <code>budget</code>, <code>corpus_tools</code>).</div>
+<p>An <strong>agent</strong> wraps a graph/capability with <em>safety rails</em>. Each run gets a <code>ToolSession</code> enforcing an allow-list, a wall-clock budget, an iteration budget, loop detection, and injection-scanning of tool output.</p>
+<table>
+<tr><th>Agent</th><th>Capability</th><th>Endpoint it backs</th></tr>
+<tr><td>ComplianceAnalyst</td><td>enrich/explain a finding</td><td><code>/ai/enrich</code></td></tr>
+<tr><td>Copilot (graph)</td><td>answer a question</td><td><code>/ai/ask</code></td></tr>
+<tr><td>RemediationEngineer</td><td>propose a fix</td><td><code>/ai/remediate</code></td></tr>
+<tr><td>RiskAnalyst</td><td>correlate systemic risk</td><td><code>/ai/correlate</code></td></tr>
+<tr><td>ControlMapper</td><td>map controls across frameworks</td><td><code>/ai/map</code></td></tr>
+<tr><td>FinancialAnalyst</td><td>quantify exposure (MAD)</td><td><code>/ai/financial</code></td></tr>
+<tr><td>ReportWriter</td><td>draft executive report</td><td><code>/ai/report</code></td></tr>
+</table>
+<div class="box why"><span class="lab">💡 WHY bound the agents?</span>Autonomous tool-use can loop forever, run up cost, or be steered by injected tool output. The budget + allow-list + loop detection make agent behaviour <strong>bounded and safe</strong> — critical for a security product. (ADR-0008.)</div>
+
+<h2>2.7 Grounding, citations &amp; abstention <span class="tag">MUST KNOW</span></h2>
+<div class="box code-c"><span class="lab">🔍 CODE</span><code>domain/policies/grounding.py</code> → <code>verify_citations()</code>, <code>CitationVerification</code>.</div>
+<pre class="flow"><span class="c">generate</span> node produces answer + claimed citations
+        ▼
+<span class="y">verify_citations(claimed, retrieved_context)</span>
+   for each claimed citation: was that control actually in the retrieved chunks?
+        ├─ all present  → <span class="g">citation_verified = TRUE</span>   (trustworthy)
+        └─ any missing  → <span class="r">citation_verified = FALSE</span>  (do not trust as authoritative)
+   nothing retrieved at all → <span class="r">abstained = TRUE</span>  ("not covered by the sources")</pre>
+<div class="box must"><span class="lab">🔥 THE TRUST GUARANTEE (say this exactly)</span>"The model does <em>not</em> get to decide it's grounded. After generation, <code>verify_citations</code> checks every cited control against the chunks that were actually retrieved. <code>citation_verified</code> is set by <strong>policy code</strong>, never by the model. If the corpus doesn't cover the question, we <strong>abstain</strong> rather than guess. That's how an auditor can trust the output."</div>
+
+<h2>2.8 Prompts &amp; injection defense</h2>
+<div class="grid2">
+<div class="box code-c" style="margin:0"><span class="lab">🔍 CODE</span><code>prompts/*.prompt</code> (7 versioned templates) loaded by <code>infrastructure/prompts/loader.py</code> into a <code>PromptRegistry</code>. Untrusted text is fenced with <code>wrap_untrusted()</code>.</div>
+<div class="box code-c" style="margin:0"><span class="lab">🔍 CODE</span><code>domain/policies/prompt_safety.py</code> → <code>scan_for_injection()</code>: regex-based detector (ignore-instructions, role-override, credential-exfiltration…) with a <code>Severity</code>. The gateway blocks HIGH+ on <em>untrusted</em> roles only.</div>
+</div>
+<div class="box warn"><span class="lab">⚠️ IMPORTANT — trusted vs untrusted</span>System prompts are trusted; a retrieved document or a user question is <strong>not</strong>. The gateway scans only untrusted messages (<code>message.role.is_trusted</code> → skip). Because scanning happens at the gateway, <em>every</em> feature is protected — there's no other door. (ADR-0004.)</div>
+
+<h2>2.9 The AI request, end to end</h2>
+<pre class="flow"><span class="c">Browser</span> (finding.js) ──POST /api/v1/ai/enrich──►
+<span class="c">presentation/routers/ai.py</span> enrich()  ·  get_auth_context (JWT) · assert_same_tenant
+     ▼
+<span class="c">application</span> agents.compliance_analyst.analyze(finding, auth)   <span class="d"># BoundedAgent</span>
+     ▼ runs the
+<span class="c">EnrichmentGraph</span>  START→retrieve→(route)→generate/abstain→END
+     │           │                        │
+     │           ▼ retrieve               ▼ generate
+     │   <span class="c">HybridRetriever</span>          <span class="c">AIGateway.generate()</span>
+     │   semantic+lexical→RRF     preflight→cache→routed provider(fake)→cost
+     │   →rerank→MMR→threshold          │
+     │           ▼                       ▼
+     │   <span class="c">corpus/frameworks/*.json</span>   <span class="c">verify_citations()</span>  → citation_verified
+     ▼
+<span class="g">EnrichedFinding{ explanation, citations, citation_verified }</span> ──JSON──► Browser renders
+                                                       "Grounded &amp; Verified" badge + Sources</pre>
+<div class="box say"><span class="lab">🗣️ THE MONEY ANSWER — "How does ComplianceIQ turn a finding into a grounded answer?"</span>
+"The endpoint authenticates the caller and checks the finding belongs to their tenant, then hands it to a bounded agent that runs a LangGraph workflow. The graph <em>retrieves</em> relevant controls from the corpus via hybrid search, then calls the AI Gateway to <em>generate</em> an explanation — or routes to <em>abstain</em> if nothing relevant was found. After generation, a policy verifies every citation against the retrieved text and stamps <code>citation_verified</code>. The frontend shows the explanation, the sources, and that verified badge."</div>
+</section>
+
+<!-- ==================================================================== -->
+<!-- HOUR 3                                                                -->
+<!-- ==================================================================== -->
+<section class="page pb">
+<div class="hourbar"><div class="t">HOUR 3 — Frontend, API &amp; Authentication</div>
+<div class="m">Goal: explain how the browser talks to the backend and how JWT auth is enforced on every call.</div></div>
+
+<div class="grid3">
+<div class="box concept" style="margin:0"><span class="lab">✅ UNDERSTAND</span>The JWT verify pipeline, the endpoint map, and the SPA's one-service-one-origin design.</div>
+<div class="box warn" style="margin:0"><span class="lab">⏭️ SKIP</span>CSS details and every page's markup — know each page's <em>job</em> and which endpoint it calls.</div>
+<div class="box must" style="margin:0"><span class="lab">🔥 MEMORIZE</span>"Verify-only" auth · <code>Authorization: Bearer</code> → <code>get_auth_context</code> · 401 vs 403 · <code>api.js</code> is the only place fetch lives.</div>
+</div>
+
+<h2>3.1 Authentication &amp; the JWT flow <span class="tag">MUST KNOW</span></h2>
+<div class="box must"><span class="lab">🔥 THE KEY FACT</span>ComplianceIQ <strong>verifies</strong> JWTs; it does <strong>not</strong> issue them. In production the <strong>Core Service</strong> signs tokens (RS256). This service only checks the signature and projects the claims into an <code>AuthContext</code>. For local dev, a LOCAL-only endpoint mints test tokens (HS256).</div>
+
+<h4>The verification pipeline (shared by both schemes)</h4>
+<div class="box code-c"><span class="lab">🔍 CODE</span><code>infrastructure/auth/jwt_base.py</code> → <code>BaseJwtVerifier.verify()</code>. HS256: <code>jwt_verifier.py</code>. RS256: <code>rs256_verifier.py</code>. Both stdlib-only (no crypto package).</div>
+<pre class="flow"><span class="c">verify(token)</span>
+  1. split header.payload.signature
+  2. <span class="y">check_algorithm</span>  <span class="d"># PINNED to HS256 or RS256 — 'none'/other rejected (no downgrade)</span>
+  3. <span class="y">verify_signature</span> <span class="d"># HMAC-SHA256 (constant-time) OR RSA PKCS#1 v1.5</span>
+  4. <span class="y">check_temporal</span>   <span class="d"># exp (required), nbf, 60s leeway</span>
+  5. <span class="y">check_issuer_audience</span>  <span class="d"># iss == complianceiq-core, aud == complianceiq</span>
+  6. <span class="g">→ AuthContext{ sub, tenant_id, roles }</span></pre>
+
+<h4>Authentication vs Authorization (know the difference)</h4>
+<table>
+<tr><th>Concept</th><th>Question</th><th>In ComplianceIQ</th><th>HTTP</th></tr>
+<tr><td><strong>Authentication</strong></td><td>"Who are you?"</td><td><code>get_auth_context</code> verifies the JWT → <code>AuthContext</code></td><td>fail = <strong>401</strong></td></tr>
+<tr><td><strong>Authorization</strong> (tenant)</td><td>"Are you allowed <em>this</em> data?"</td><td><code>assert_same_tenant</code> — finding's tenant must equal caller's</td><td>fail = <strong>403</strong></td></tr>
+<tr><td>RBAC (roles)</td><td>"Do you hold this role?"</td><td><code>AuthContext.has_role()</code> (available; roles carried in the token)</td><td>403</td></tr>
+</table>
+
+<h4>An authenticated request, traced</h4>
+<pre class="flow"><span class="c">Login</span> (dev-token or paste) → token stored in localStorage (<span class="c">auth.js</span>)
+   ▼
+<span class="c">api.js</span> attaches header:  <span class="y">Authorization: Bearer &lt;jwt&gt;</span>
+   ▼
+<span class="c">FastAPI</span> route depends on <span class="y">Depends(get_auth_context)</span>  <span class="d"># presentation/container.py</span>
+   ▼ reads "Authorization: Bearer …", strips prefix
+   ▼ container.token_verifier.verify(token)   <span class="d"># HS256 or RS256 adapter</span>
+   ▼ valid → AuthContext(tenant_id, sub, roles)   invalid → AuthenticationError → 401
+   ▼
+route handler runs, scoped by auth.tenant_id  → response JSON</pre>
+<div class="box warn"><span class="lab">⚠️ IMPORTANT — the dev-token endpoint is safe</span><code>POST /api/v1/auth/dev-token</code> (<code>presentation/routers/dev_auth.py</code>) is <strong>only mounted in non-production</strong> and refuses in production. The minter is <em>injected</em> from the composition root, so the presentation router imports no infrastructure — the "presentation ⊥ infrastructure" contract stays intact. It never weakens real auth: the token is still verified server-side.</div>
+<div class="box"><span class="lab">⚙️ DETAIL — where secrets live</span><code>infrastructure/config/settings.py</code>. Secrets are <code>SecretStr</code> (repr masked). HS256 dev secret <code>CIQ_JWT_HS256_SECRET</code>; prod uses <code>CIQ_JWT_PUBLIC_KEY</code> (a JWK → RS256). Also <code>get_bearer_token</code> forwards the caller's token to the Core for end-to-end identity (no ambient service credential).</div>
+
+<h2>3.2 The endpoint map</h2>
+<table>
+<tr><th>Method + Path</th><th>Auth</th><th>Backs</th><th>Returns</th></tr>
+<tr><td><code>GET /health</code>, <code>/health/ready</code>, <code>/version</code>, <code>/metrics</code></td><td>none</td><td>ops probes</td><td>status / Prometheus text</td></tr>
+<tr><td><code>POST /api/v1/auth/dev-token</code></td><td>none (LOCAL only)</td><td>dev sign-in</td><td><code>{access_token,…}</code></td></tr>
+<tr><td><code>GET /api/v1/findings</code></td><td>JWT</td><td>list (Core client)</td><td><code>Page[Finding]</code></td></tr>
+<tr><td><code>GET /api/v1/findings/{id}</code></td><td>JWT</td><td>one (Core client)</td><td><code>Finding</code></td></tr>
+<tr><td><code>POST /api/v1/ai/enrich</code></td><td>JWT + tenant</td><td>ComplianceAnalyst</td><td><code>EnrichedFinding[]</code></td></tr>
+<tr><td><code>POST /api/v1/ai/enrich/by-ids</code></td><td>JWT + tenant</td><td>fetch from Core → enrich</td><td><code>EnrichedFinding[]</code></td></tr>
+<tr><td><code>POST /api/v1/ai/ask</code></td><td>JWT</td><td>Copilot graph</td><td><code>CopilotAnswer</code></td></tr>
+<tr><td><code>POST /api/v1/ai/remediate</code></td><td>JWT + tenant</td><td>RemediationEngineer</td><td><code>RemediationProposal</code></td></tr>
+<tr><td><code>POST /api/v1/ai/correlate</code></td><td>JWT + tenant</td><td>RiskAnalyst</td><td><code>{narrative}</code></td></tr>
+<tr><td><code>POST /api/v1/ai/map</code></td><td>JWT + tenant</td><td>ControlMapper</td><td><code>ControlMapping</code></td></tr>
+<tr><td><code>POST /api/v1/ai/financial</code></td><td>JWT + tenant</td><td>FinancialAnalyst</td><td><code>FinancialRiskAssessment</code></td></tr>
+<tr><td><code>POST /api/v1/ai/report</code></td><td>JWT + tenant</td><td>ReportWriter</td><td><code>ReportDraft</code></td></tr>
+</table>
+<div class="box rem"><span class="lab">🎯 REMEMBER</span>Response bodies <em>are</em> the domain contracts (e.g. <code>EnrichedFinding</code>) — the API returns the canonical models directly rather than a parallel DTO set. Errors always use one envelope: <code>{error:{code,message,correlation_id,details}}</code> (no stack traces leak).</div>
+
+<h2>3.3 The frontend architecture</h2>
+<div class="box concept"><span class="lab">🧠 FRAMEWORK-FREE by design</span>The SPA is plain <strong>ES modules + a CSS design system</strong> — no React, no build step. It's served as static files by the same FastAPI app, so there's nothing to compile and no CORS. Its structure still mirrors Clean Architecture.</div>
+<pre class="flow"><span class="c">frontend/assets/js/</span>
+  <span class="m">api.js</span>     ★ the ONLY place fetch() lives — attaches Bearer, timeout, normalises errors
+  <span class="m">auth.js</span>    session: token store (localStorage), JWT decode, sign-in/out, route guard
+  <span class="m">store.js</span>   in-memory findings cache + AI-result memoisation + computeMetrics()
+  <span class="m">router.js</span>  hash router (#/findings/:id)
+  <span class="m">app.js</span>     bootstrap + the authenticated shell (sidebar, topbar, routing)
+  ui.js · charts.js · icons.js · config.js   <span class="d"># helpers, SVG charts, labels</span>
+  <span class="m">pages/</span>  login · dashboard · findings · finding · copilot · risk · reports · frameworks · knowledge · settings</pre>
+<div class="grid2">
+<div class="box why"><span class="lab">💡 WHY api.js as the single choke point?</span>Same idea as the backend gateway: <em>one</em> place for auth headers, timeouts, and turning failures into friendly, typed messages. UI code calls <code>aiEnrich(finding)</code>, never <code>fetch</code>. Change auth or error handling in one file.</div>
+<div class="box"><span class="lab">⚙️ DETAIL — state &amp; guards</span><code>store.js</code> fetches findings <em>once</em> and shares them across pages; it also <strong>memoises AI results</strong> per finding so re-opening doesn't re-spend a call. <code>auth.js</code> guards routes — no session ⇒ login view; an expiry watcher signs you out when the token lapses.</div>
+</div>
+<table>
+<tr><th>Page</th><th>Job</th><th>Calls</th></tr>
+<tr><td>login</td><td>dev sign-in or paste token</td><td><code>/auth/dev-token</code></td></tr>
+<tr><td>dashboard</td><td>score, severity donut, coverage, recent</td><td><code>/findings</code> (+ optional <code>/ai/correlate</code>)</td></tr>
+<tr><td>findings</td><td>table: search / filter / sort</td><td><code>/findings</code></td></tr>
+<tr><td>finding</td><td>detail + 4 AI actions</td><td><code>/findings/{id}</code>, <code>/ai/enrich·map·remediate·financial</code></td></tr>
+<tr><td>copilot</td><td>grounded chat</td><td><code>/ai/ask</code></td></tr>
+<tr><td>risk</td><td>charts + correlate + financial</td><td><code>/ai/correlate</code>, <code>/ai/financial</code></td></tr>
+<tr><td>reports</td><td>enrich → report + export</td><td><code>/ai/enrich</code> → <code>/ai/report</code></td></tr>
+<tr><td>frameworks</td><td>coverage + control mapping</td><td><code>/ai/map</code></td></tr>
+<tr><td>knowledge</td><td>grounded corpus lookup</td><td><code>/ai/ask</code></td></tr>
+<tr><td>settings</td><td>session, connection, theme</td><td><code>/version</code>, <code>/health/ready</code></td></tr>
+</table>
+
+<h2>3.4 Same-origin serving — how <code>localhost:8000/</code> shows the app</h2>
+<pre class="flow"><span class="c">composition.build_app()</span> → <span class="y">_mount_frontend(app)</span>
+   if frontend/index.html exists:
+      app.mount("/", <span class="g">StaticFiles(directory="frontend", html=True)</span>)   <span class="d"># mounted LAST</span>
+
+GET /               → serves frontend/index.html (the SPA shell)
+GET /assets/js/...  → serves the module files
+GET /api/v1/...     → matched FIRST (explicit routes registered before the mount)</pre>
+<div class="box why"><span class="lab">💡 WHY same-origin?</span>Frontend and API share <code>http://localhost:8000</code>, so the browser makes <strong>no cross-origin requests → no CORS to configure</strong>, and there's <strong>one service to run</strong>. Explicit API routes are registered before the catch-all static mount, so <code>/api/...</code> and <code>/health</code> always win over the SPA. 🗣️ <em>"One process serves both the API and the UI at the same origin — that's why there's no CORS and no second server."</em></div>
+</section>
+
+<!-- ==================================================================== -->
+<!-- HOUR 4                                                                -->
+<!-- ==================================================================== -->
+<section class="page pb">
+<div class="hourbar"><div class="t">HOUR 4 — End-to-End Flows, Testing &amp; Defense</div>
+<div class="m">Goal: trace any user action through the whole stack, know how it's validated, and run it from zero.</div></div>
+
+<h2>4.1 Nine end-to-end user flows <span class="tag">MUST KNOW</span></h2>
+<p>Format: <strong>action → frontend file → endpoint → backend → response → render.</strong></p>
+
+<div class="grid2">
+<div class="box"><span class="lab" style="color:var(--brand)">FLOW 1 — Open the app</span><small>Browser GET <code>/</code> → StaticFiles serves <code>index.html</code> → <code>app.js</code> boots → <code>auth.restoreSession()</code>. No session ⇒ <code>login.js</code>; session ⇒ shell + route.</small></div>
+<div class="box"><span class="lab" style="color:var(--brand)">FLOW 2 — Log in</span><small><code>login.js</code> → <code>POST /auth/dev-token</code> → composition minter (HS256) → token → <code>auth.setSession()</code> (localStorage) → dashboard.</small></div>
+<div class="box"><span class="lab" style="color:var(--brand)">FLOW 3 — Open Findings</span><small><code>findings.js</code> → <code>store.loadFindings()</code> → <code>GET /api/v1/findings</code> → <code>routers/findings.py</code> → <code>get_auth_context</code> → <code>CoreClient.list_findings(auth)</code> (tenant-scoped) → <code>Page[Finding]</code> → table.</small></div>
+<div class="box"><span class="lab" style="color:var(--brand)">FLOW 4 — Open a finding</span><small><code>finding.js</code> → cache or <code>GET /findings/{id}</code> → <code>CoreClient.get_finding</code> (404 if other tenant) → overview + evidence + mapping chain; auto-triggers Explain.</small></div>
+<div class="box"><span class="lab" style="color:var(--brand)">FLOW 5 — Click Explain</span><small><code>finding.js</code> → <code>POST /ai/enrich</code> → <code>ai.py enrich()</code> → <code>assert_same_tenant</code> → <code>compliance_analyst.analyze</code> → EnrichmentGraph (retrieve→generate→verify) → <code>EnrichedFinding</code> → explanation + Sources + verified badge.</small></div>
+<div class="box"><span class="lab" style="color:var(--brand)">FLOW 6 — Ask the Copilot</span><small><code>copilot.js</code> → <code>POST /ai/ask{question,framework?}</code> → <code>ask()</code> → CopilotGraph → hybrid retrieve → generate or <strong>abstain</strong> → verify → <code>CopilotAnswer</code> → bubble + grounding flag + citations.</small></div>
+<div class="box"><span class="lab" style="color:var(--brand)">FLOW 7 — Request remediation</span><small><code>finding.js</code> → <code>POST /ai/remediate</code> → <code>remediate()</code> → RemediationEngineer → RemediationGraph → <code>RemediationProposal{terraform, justification, approved=false}</code> → code block + "never auto-applied" notice.</small></div>
+<div class="box"><span class="lab" style="color:var(--brand)">FLOW 8 — Financial risk</span><small><code>finding.js</code>/<code>risk.js</code> → <code>POST /ai/financial</code> → FinancialAnalyst → FinancialGraph: <strong>deterministic</strong> <code>estimate_exposure()</code> first (the model can't change the numbers), then narrate → <code>FinancialRiskAssessment{min_mad,max_mad,rationale,assumptions}</code>.</small></div>
+<div class="box"><span class="lab" style="color:var(--brand)">FLOW 9 — Generate a report</span><small><code>reports.js</code> → <code>POST /ai/enrich</code> (grounded findings) → <code>POST /ai/report</code> → ReportWriter → <code>ReportDraft{executive_summary, finding_count, severity_breakdown, generated_at}</code> → report card; Markdown/print export (PDF = future).</small></div>
+</div>
+<div class="box warn"><span class="lab">⚠️ IMPORTANT — the pattern is identical every time</span>Auth (401) → tenant check (403) → bounded agent → LangGraph → gateway/retriever → grounded contract → JSON → render. If you can narrate <em>one</em> flow, you can narrate all nine — only the agent/graph changes.</div>
+
+<h2>4.2 Testing &amp; validation</h2>
+<div class="box code-c"><span class="lab">🔍 CODE</span><code>tests/unit/{domain,application,infrastructure,presentation,knowledge,graphs,agents}</code> · <strong>282 tests</strong> · deterministic &amp; offline (fake provider, in-memory stores).</div>
+<table>
+<tr><th>Test category</th><th>Where</th><th>What it protects</th></tr>
+<tr><td>Domain</td><td>tests/unit/domain</td><td>Entities, value objects, policies (grounding, prompt_safety, tenant_isolation, financial_model)</td></tr>
+<tr><td>Application</td><td>tests/unit/application</td><td>The AI Gateway (retry, breaker, cache, budget, injection), services</td></tr>
+<tr><td>Knowledge / graphs</td><td>tests/unit/knowledge, graphs</td><td>Retrieval fusion, ranking, abstention; graph routing</td></tr>
+<tr><td>Infrastructure</td><td>tests/unit/infrastructure</td><td>Providers, JWT (HS256/RS256), Core client (stub + http), stores</td></tr>
+<tr><td>Presentation (API)</td><td>tests/unit/presentation</td><td>Endpoints: auth required (401), cross-tenant blocked (403), happy paths; errors; metrics</td></tr>
+</table>
+<div class="box must"><span class="lab">🔥 THE MOST IMPORTANT TESTS TO NAME</span>
+<code>test_ai_endpoints.py</code>: "endpoint requires authentication" (401), "cross-tenant finding is blocked" (403), and a happy path per AI endpoint. Plus the JWT tests (algorithm pinning) and the gateway tests (fallback + injection block). 🗣️ <em>"Tenant isolation and auth are proven by tests, not just claimed."</em></div>
+<div class="box"><span class="lab">⚙️ THE QUALITY GATES (CI, <code>.github/workflows/ci.yml</code>)</span>
+<strong>ruff</strong> (lint) · <strong>black --check</strong> (format) · <strong>mypy --strict</strong> (domain+application) · <strong>lint-imports</strong> (the 4 architecture contracts) · <strong>pytest --cov</strong> (≈85%+ gate). "Green locally = green in CI." Manual testing: <em>Developer</em> — run tests + <code>/docs</code> (OpenAPI). <em>Client</em> — the Client Testing Guide (docs/frontend). <em>Security reviewer</em> — try a cross-tenant token (expect 403), a tampered token (401), and an off-topic Copilot question (expect abstention).</div>
+
+<h2>4.3 Configuration, dependencies &amp; running it</h2>
+<div class="grid2">
+<div class="box code-c" style="margin:0"><span class="lab">🔍 CONFIG</span><code>infrastructure/config/settings.py</code> — pydantic-settings, prefix <code>CIQ_</code>, reads env or <code>.env</code>, validated once &amp; frozen. Secrets are <code>SecretStr</code>.</div>
+<div class="box code-c" style="margin:0"><span class="lab">🔍 DEPS</span><code>requirements.txt</code>: fastapi, uvicorn, pydantic(-settings), structlog, orjson, <strong>anthropic</strong>, <strong>httpx</strong>, <strong>langgraph 0.2.76</strong>, <strong>psycopg</strong> (only for pgvector).</div>
+</div>
+<table>
+<tr><th>Key env var</th><th>Default</th><th>Effect</th></tr>
+<tr><td><code>CIQ_ENVIRONMENT</code></td><td>local</td><td><code>production</code> disables dev-login</td></tr>
+<tr><td><code>CIQ_LLM_PRIMARY_PROVIDER</code></td><td>fake</td><td><code>anthropic</code> / <code>openai_compatible</code> for real models</td></tr>
+<tr><td><code>CIQ_CORE_CLIENT</code></td><td>stub</td><td><code>http</code> = call the real Core Service</td></tr>
+<tr><td><code>CIQ_VECTOR_STORE</code></td><td>memory</td><td><code>pgvector</code> = Postgres</td></tr>
+<tr><td><code>CIQ_JWT_HS256_SECRET</code> / <code>CIQ_JWT_PUBLIC_KEY</code></td><td>dev secret / empty</td><td>HS256 dev / RS256 prod (JWK)</td></tr>
+<tr><td><code>CIQ_SERVE_FRONTEND</code>, <code>CIQ_ENABLE_DEV_LOGIN</code>, <code>CIQ_CORE_DEMO_SEED</code></td><td>true</td><td>Serve SPA · LOCAL dev-login · richer offline seed</td></tr>
+</table>
+<div class="box rem"><span class="lab">🎯 RUN IT FROM A CLEAN MACHINE</span>
+<code>pip install -e ".[dev]"</code> → <code>python -m complianceiq</code> → open <code>http://localhost:8000/</code> → Sign in (tenant-a / analyst).
+Tests: <code>pytest</code>. Gates: <code>ruff check</code> · <code>black --check</code> · <code>mypy src/complianceiq/domain src/complianceiq/application</code> · <code>lint-imports</code>. Container: <code>docker compose up</code>. All offline by default — no keys, no DB.</div>
+</section>
+
+<section class="page pb">
+<h2>4.4 File-by-file mental model — "if you see this file, think this"</h2>
+<p>The files that matter for understanding and defending the project. For each: <em>role · who calls it · what breaks without it.</em></p>
+
+<table>
+<tr><th>File</th><th>Think…</th><th>If it disappeared…</th></tr>
+<tr><td><code>__main__.py</code></td><td>Entry point. Runs uvicorn against <code>asgi:app</code>. Thin.</td><td><code>python -m complianceiq</code> stops working</td></tr>
+<tr><td><code>asgi.py</code></td><td>The ASGI object: <code>app = build_app()</code>. What servers import.</td><td>No importable app for uvicorn/gunicorn</td></tr>
+<tr><td><strong><code>composition.py</code></strong></td><td><strong>The wiring.</strong> Builds every concrete, assembles the container, builds the app, mounts frontend. Only file importing infra+presentation.</td><td>Nothing is wired — app can't start</td></tr>
+<tr><td><code>presentation/app.py</code></td><td>FastAPI factory. lifespan, exception handlers, includes routers. Knows only the <code>Container</code> protocol.</td><td>No app object / no routes registered</td></tr>
+<tr><td><code>presentation/container.py</code></td><td>The DI seam: <code>Container</code> Protocol + <code>get_auth_context</code>, <code>get_agents</code>, etc. (FastAPI <code>Depends</code>).</td><td>Routers can't reach services or authenticate</td></tr>
+<tr><td><code>presentation/routers/ai.py</code></td><td>The 8 AI endpoints. Each: auth → tenant check → agent call.</td><td>The AI API disappears</td></tr>
+<tr><td><code>presentation/routers/findings.py</code></td><td>Read endpoints wrapping the Core client (list/get).</td><td>Frontend can't list findings</td></tr>
+<tr><td><strong><code>application/gateway/ai_gateway.py</code></strong></td><td><strong>The choke point.</strong> Every model call: rate-limit→budget→injection→cache→routed provider→retry/breaker→cost.</td><td>No safe path to any LLM; all AI breaks</td></tr>
+<tr><td><code>application/gateway/routing.py</code></td><td>Task→model table. Models as data.</td><td>Gateway can't choose a model</td></tr>
+<tr><td><code>application/knowledge/retrieval.py</code></td><td><code>HybridRetriever</code>: semantic+lexical→RRF→rerank→MMR→threshold.</td><td>RAG can't fetch context; everything abstains</td></tr>
+<tr><td><code>application/graphs/enrichment.py</code></td><td>The retrieve→generate/abstain StateGraph (template for the others).</td><td>Enrich endpoint has no workflow</td></tr>
+<tr><td><code>application/agents/base.py</code></td><td><code>BoundedAgent</code> + <code>ToolSession</code>: budgets, allow-list, loop detection.</td><td>Agents become unbounded/unsafe</td></tr>
+<tr><td><code>domain/ports/llm.py</code></td><td>The <code>LLMProvider</code> interface. Why the gateway is provider-agnostic.</td><td>No abstraction; gateway couples to an SDK</td></tr>
+<tr><td><code>domain/ports/core.py</code></td><td><code>CoreClient</code>: list/get findings, tenant-scoped, token pass-through.</td><td>No way to read findings from the Core</td></tr>
+<tr><td><code>domain/policies/grounding.py</code></td><td><code>verify_citations</code>: the trust guarantee. Policy sets <code>citation_verified</code>, not the model.</td><td>Answers can't be trusted/verified</td></tr>
+<tr><td><code>domain/policies/prompt_safety.py</code></td><td><code>scan_for_injection</code>: the gateway's rule-4 defense.</td><td>Untrusted input reaches models unchecked</td></tr>
+<tr><td><code>domain/policies/tenant_isolation.py</code></td><td><code>assert_same_tenant</code>: rule 1 at the API boundary.</td><td>Cross-tenant data could leak</td></tr>
+<tr><td><code>infrastructure/providers/fake.py</code></td><td>Deterministic offline LLM. Why the whole thing runs with no keys.</td><td>No default provider; tests/demo need a network</td></tr>
+<tr><td><code>infrastructure/auth/jwt_base.py</code></td><td>Shared verify pipeline (alg-pin, temporal, iss/aud). HS256/RS256 subclass only the signature.</td><td>No JWT verification; auth breaks</td></tr>
+<tr><td><code>infrastructure/core/stub_client.py</code></td><td>Seeded offline findings (incl. demo dataset).</td><td>No offline findings to explore</td></tr>
+<tr><td><code>infrastructure/config/settings.py</code></td><td>All config, one place, validated, secrets masked.</td><td>No configuration; nothing knows how to run</td></tr>
+<tr><td><code>frontend/assets/js/api.js</code></td><td>The frontend's only fetch layer: auth header, timeout, error normalising.</td><td>UI can't talk to the API safely/consistently</td></tr>
+<tr><td><code>frontend/assets/js/app.js</code></td><td>Boot + shell + routing + route guard.</td><td>No SPA shell; pages don't render</td></tr>
+</table>
+
+<h2>4.5 Implemented vs Partial vs Future <span class="tag">be honest here</span></h2>
+<table>
+<tr><th>Feature</th><th>Status</th><th>Evidence (file)</th><th>Note</th></tr>
+<tr><td>JWT verify (HS256 + RS256), tenant isolation</td><td><span class="st s-impl">IMPLEMENTED</span></td><td>auth/jwt_base, rs256_verifier; policies/tenant_isolation</td><td>Stdlib-only; RS256 verify from scratch (ADR-0011)</td></tr>
+<tr><td>8 AI capabilities (enrich/ask/remediate/correlate/map/financial/report)</td><td><span class="st s-impl">IMPLEMENTED</span></td><td>routers/ai.py + graphs + agents</td><td>All grounded; run offline via fake provider</td></tr>
+<tr><td>Hybrid RAG (semantic+lexical→RRF→rerank→MMR→threshold)</td><td><span class="st s-impl">IMPLEMENTED</span></td><td>knowledge/retrieval.py, fusion.py</td><td>In-memory stores by default</td></tr>
+<tr><td>Findings list/detail API</td><td><span class="st s-impl">IMPLEMENTED</span></td><td>routers/findings.py</td><td>Wraps existing CoreClient; read-only</td></tr>
+<tr><td>Frontend console (10 pages)</td><td><span class="st s-impl">IMPLEMENTED</span></td><td>frontend/*</td><td>Framework-free, same-origin</td></tr>
+<tr><td>Observability (/metrics, usage ledger)</td><td><span class="st s-impl">IMPLEMENTED</span></td><td>routers/health.py, gateway/ledger.py</td><td>Prometheus text</td></tr>
+<tr><td>Dashboard/risk aggregates (score, coverage)</td><td><span class="st s-part">PARTIAL</span></td><td>frontend/store.js computeMetrics</td><td>Computed client-side — no backend aggregate endpoint; score is a transparent heuristic</td></tr>
+<tr><td>Real LLM providers (Anthropic / OpenAI-compatible)</td><td><span class="st s-part">PARTIAL</span></td><td>providers/anthropic_provider, openai_compatible</td><td>Coded &amp; wired; default is <code>fake</code>. Live calls unverified in this environment</td></tr>
+<tr><td>pgvector store / real Core (http)</td><td><span class="st s-part">PARTIAL</span></td><td>knowledge/pgvector_store, core/http_client, migrations/</td><td>Behind ports; offline suite tests SQL/mapping only (needs Postgres/Core to run live)</td></tr>
+<tr><td>Conversation history persistence</td><td><span class="st s-part">PARTIAL</span></td><td>frontend/copilot.js</td><td>Client-side, session-only; not stored server-side</td></tr>
+<tr><td>Report signed-PDF export / storage</td><td><span class="st s-fut">FUTURE</span></td><td>reports.js (Markdown/print only)</td><td>No backend PDF renderer</td></tr>
+<tr><td>Knowledge-base raw document browsing</td><td><span class="st s-fut">FUTURE</span></td><td>knowledge.js (grounded lookup only)</td><td>No corpus-browse endpoint</td></tr>
+<tr><td>Findings write/delete</td><td><span class="st s-no">NOT IMPLEMENTED</span></td><td>—</td><td>By design: Core owns writes; this service is a read-only consumer</td></tr>
+<tr><td>Login/token issuance in this service</td><td><span class="st s-no">NOT (BY DESIGN)</span></td><td>—</td><td>Core issues tokens; this service verifies. Dev-token endpoint is LOCAL-only</td></tr>
+</table>
+<div class="box say"><span class="lab">🗣️ HOW TO HANDLE "what's not done?"</span>"By design this service <em>consumes</em> the Core — it doesn't scan clouds, write findings, or issue tokens. Real Anthropic/pgvector/http-Core paths are coded behind ports and swap in by config; the default is fully offline so it's reproducible. The honest gaps are backend PDF export and corpus browsing — both flagged in the UI as future."</div>
+</section>
+
+<section class="page pb">
+<div class="hourbar"><div class="t">DEFENSE — "Questions my supervisor could ask me"</div>
+<div class="m">50+ Q&amp;A. Read the short answer aloud; the "where" lets you point at code.</div></div>
+
+<h3>🟢 Beginner</h3>
+<div class="qa"><div class="q">Q1. What is ComplianceIQ in one sentence?</div><div class="short">A multi-tenant GRC AI service that explains, maps, prices, and remediates cloud-compliance findings — every AI claim cited &amp; verified, or it abstains.</div><div class="where">README; routers/ai.py</div></div>
+<div class="qa"><div class="q">Q2. What does it NOT do?</div><div class="short">It doesn't scan clouds, run the rule engine, write findings, or issue login tokens — the Core Service does. It's a read-only consumer that verifies tokens.</div><div class="where">domain/ports/core.py; entities/auth.py</div></div>
+<div class="qa"><div class="q">Q3. What language/framework is the backend?</div><div class="short">Python 3.11, FastAPI, Pydantic v2, with LangGraph for AI workflows and structlog for logging.</div><div class="where">pyproject.toml, requirements.txt</div></div>
+<div class="qa"><div class="q">Q4. How do I start it?</div><div class="short"><code>pip install -e ".[dev]"</code> then <code>python -m complianceiq</code>; open <code>localhost:8000/</code>. Runs fully offline.</div><div class="where">__main__.py</div></div>
+<div class="qa"><div class="q">Q5. Where does the AI knowledge come from?</div><div class="short">A curated corpus of 5 frameworks (ISO 27001, NIST CSF, SOC 2, Loi 05-20, DNSSI) in <code>corpus/frameworks/</code>, ingested at startup.</div><div class="where">corpus/; composition._seed_corpus</div></div>
+<div class="qa"><div class="q">Q6. What is a "finding"?</div><div class="short">A compliance verdict from the Core's rule engine — a resource violates (or passes) a control. It's the primary input to every AI capability.</div><div class="where">domain/entities/finding.py</div></div>
+
+<h3>🟡 Intermediate</h3>
+<div class="qa"><div class="q">Q7. Walk me through what happens when a user asks the Copilot a question.</div><div class="short">Endpoint authenticates (JWT) → CopilotGraph retrieves from the corpus (hybrid) → generates via the gateway or abstains → verifies citations → returns a CopilotAnswer the UI renders with a grounding flag.</div><div class="where">routers/ai.py ask(); graphs/copilot.py</div></div>
+<div class="qa"><div class="q">Q8. How does the frontend talk to the backend?</div><div class="short">Same origin. The FastAPI app serves the SPA at <code>/</code>; <code>api.js</code> calls <code>/api/v1/…</code> with a Bearer token. No CORS.</div><div class="where">composition._mount_frontend; frontend/api.js</div></div>
+<div class="qa"><div class="q">Q9. Why is there a "fake" LLM provider?</div><div class="short">It's the default so the whole system — demo and 282 tests — runs offline, deterministically, with no API keys or network.</div><div class="where">infrastructure/providers/fake.py</div></div>
+<div class="qa"><div class="q">Q10. How are costs tracked?</div><div class="short">The gateway computes USD per call from a Decimal <code>ModelCost</code> and records a UsageEvent in the ledger; per-tenant budget is enforced pre-flight.</div><div class="where">gateway/ai_gateway.py; ledger.py</div></div>
+<div class="qa"><div class="q">Q11. What is the AI Gateway and why does it exist?</div><div class="short">The single choke point for every model call, so rate-limit, budget, injection-scan, cache, routing, retries, breakers, and cost accounting are enforced in one place.</div><div class="where">gateway/ai_gateway.py</div></div>
+<div class="qa"><div class="q">Q12. How does caching avoid cross-tenant leaks?</div><div class="short">The cache key is <code>ai:completion:{tenant}:{sha256(content)}</code> — tenant id is in the key, so tenants can't collide.</div><div class="where">gateway/keys.py</div></div>
+<div class="qa"><div class="q">Q13. What happens if a provider fails?</div><div class="short">Retry with jittered backoff; on repeated failure the circuit breaker opens and the gateway falls through to the next model in the route.</div><div class="where">gateway/retry.py, circuit_breaker.py</div></div>
+
+<h3>🔵 Advanced / Architecture</h3>
+<div class="qa"><div class="q">Q14. What architecture is this and how is it enforced?</div><div class="short">Clean Architecture + Ports &amp; Adapters + one composition root. Enforced by 4 import-linter contracts in CI — a violation fails the build.</div><div class="where">.importlinter; composition.py</div></div>
+<div class="qa"><div class="q">Q15. Why can't the domain import infrastructure?</div><div class="short">So business rules are testable with zero mocks and adapters (Anthropic↔fake, Postgres↔memory) swap without touching logic. Dependencies point inward.</div><div class="where">.importlinter contract 2</div></div>
+<div class="qa"><div class="q">Q16. Why a port instead of importing the adapter directly?</div><div class="short">Dependency inversion: the gateway depends on the <code>LLMProvider</code> interface, so it never couples to a vendor SDK and is fully testable with a fake.</div><div class="where">domain/ports/llm.py</div></div>
+<div class="qa"><div class="q">Q17. Why a single composition root?</div><div class="short">The entire dependency graph is visible in one file; tests reconfigure by passing Settings. It's the only file allowed to import both infra and presentation.</div><div class="where">composition.py</div></div>
+<div class="qa"><div class="q">Q18. Presentation and infrastructure are siblings — how do routers get services without importing infra?</div><div class="short">A structural <code>Container</code> Protocol: presentation declares what it needs; the concrete container satisfies it by shape. No import edge.</div><div class="where">presentation/container.py</div></div>
+<div class="qa"><div class="q">Q19. Why model workflows as LangGraph graphs instead of functions?</div><div class="short">So branches — especially <em>abstain</em> — are explicit, inspectable edges, with typed state and a checkpointer, not hidden conditionals.</div><div class="where">graphs/enrichment.py</div></div>
+<div class="qa"><div class="q">Q20. Why are model capabilities/costs "data not code"?</div><div class="short">Adding a model or fallback is a <code>ModelSpec</code> edit in the routing table — configuration, not scattered <code>if provider==…</code>.</div><div class="where">domain/llm/models.py; gateway/routing.py</div></div>
+<div class="qa"><div class="q">Q21. Trade-off: framework-free frontend?</div><div class="short">Pro: zero build, runs from the backend, easy for a client to test, no CORS. Con: no component ecosystem — mitigated by a clear service/pages/store structure that could port to React mechanically.</div><div class="where">docs/frontend/ARCHITECTURE.md §11</div></div>
+
+<h3>🧠 AI / RAG</h3>
+<div class="qa"><div class="q">Q22. What is RAG and how do you implement it?</div><div class="short">Retrieve real source passages, then generate only from them. Hybrid retrieval: semantic + lexical → RRF → rerank → MMR → score threshold.</div><div class="where">knowledge/retrieval.py</div></div>
+<div class="qa"><div class="q">Q23. Why hybrid instead of pure vector search?</div><div class="short">Semantic catches meaning but misses exact control IDs; lexical nails identifiers. Compliance needs both — fuse them.</div><div class="where">knowledge/fusion.py</div></div>
+<div class="qa"><div class="q">Q24. What is RRF? MMR?</div><div class="short">RRF fairly merges two ranked lists by reciprocal rank. MMR selects diverse results, dropping near-duplicates so the context isn't redundant.</div><div class="where">knowledge/fusion.py</div></div>
+<div class="qa"><div class="q">Q25. How do you prevent hallucination?</div><div class="short">Grounding: <code>verify_citations</code> checks every claimed control against retrieved chunks; policy (not the model) sets <code>citation_verified</code>. No relevant sources ⇒ abstain.</div><div class="where">domain/policies/grounding.py</div></div>
+<div class="qa"><div class="q">Q26. What does "abstain" mean and how is it triggered?</div><div class="short">A first-class "not covered by the sources" outcome. If the retrieval score threshold filters everything out, the graph routes to the abstain node.</div><div class="where">retrieval.py step 6; graphs/*</div></div>
+<div class="qa"><div class="q">Q27. Where do embeddings/vector storage live?</div><div class="short">Embeddings via the gateway's embed path (fake by default; OpenAI-compatible when configured); vectors in an in-memory store, or pgvector behind the <code>VectorStore</code> port.</div><div class="where">knowledge/vector_store_memory.py, pgvector_store.py</div></div>
+<div class="qa"><div class="q">Q28. How is financial risk kept honest?</div><div class="short">A deterministic policy computes the MAD range first; the model only <em>narrates</em> it and cannot change the numbers. Always a range, never false precision.</div><div class="where">policies/financial_model.py; graphs/financial.py</div></div>
+<div class="qa"><div class="q">Q29. How does report generation work?</div><div class="short">Two steps: enrich findings (grounded) via <code>/ai/enrich</code>, then <code>/ai/report</code> drafts an executive summary + severity breakdown over the enriched set.</div><div class="where">graphs/report.py; reports.js</div></div>
+
+<h3>🔒 Security</h3>
+<div class="qa"><div class="q">Q30. How is authentication enforced?</div><div class="short">Every protected route depends on <code>get_auth_context</code>, which verifies the Bearer JWT (signature, alg-pin, exp, iss/aud) and yields an AuthContext. Invalid ⇒ 401.</div><div class="where">presentation/container.py; auth/jwt_base.py</div></div>
+<div class="qa"><div class="q">Q31. 401 vs 403 here?</div><div class="short">401 = bad/missing token (authentication). 403 = valid token but the finding belongs to another tenant (<code>assert_same_tenant</code>).</div><div class="where">routers/ai.py; policies/tenant_isolation.py</div></div>
+<div class="qa"><div class="q">Q32. How do you prevent algorithm-confusion attacks?</div><div class="short">The algorithm is pinned; a token whose header says <code>none</code> or the wrong family is rejected before signature checks.</div><div class="where">jwt_base._check_algorithm</div></div>
+<div class="qa"><div class="q">Q33. How is prompt injection handled?</div><div class="short"><code>scan_for_injection</code> runs at the gateway on <em>untrusted</em> messages only; HIGH+ severity is blocked before any model sees it. System prompts are trusted.</div><div class="where">policies/prompt_safety.py; gateway._scan_untrusted</div></div>
+<div class="qa"><div class="q">Q34. Isn't the dev-token endpoint a backdoor?</div><div class="short">No — it's mounted only in non-production and refuses in prod; tokens are still verified server-side. It's a convenience, not a bypass.</div><div class="where">routers/dev_auth.py; composition build_app</div></div>
+<div class="qa"><div class="q">Q35. Where are secrets kept and how are they protected?</div><div class="short">In Settings as <code>SecretStr</code> (repr masked); read from env/.env. Nothing is logged raw; the error envelope never leaks internals.</div><div class="where">config/settings.py; presentation/errors.py</div></div>
+<div class="qa"><div class="q">Q36. How is tenant isolation guaranteed end-to-end?</div><div class="short">The token carries <code>tenant_id</code>; every Core call and cache key is scoped by it; the API re-checks finding ownership; a foreign id reads as 404/403, never a leak.</div><div class="where">tenant_isolation.py; stub_client.py</div></div>
+<div class="qa"><div class="q">Q37. Why RS256 in prod but HS256 in dev?</div><div class="short">HS256 (shared secret) is fine locally where one process mints+verifies. Prod uses RS256 asymmetric — the Core signs with a private key, we verify with its public key. Same port.</div><div class="where">auth/rs256_verifier.py</div></div>
+
+<h3>🖥️ Frontend</h3>
+<div class="qa"><div class="q">Q38. How is the frontend built — which framework?</div><div class="short">None. Plain ES modules + a CSS design system, served statically by FastAPI. Structured like an app (api/auth/store/router/pages).</div><div class="where">frontend/assets/js/*</div></div>
+<div class="qa"><div class="q">Q39. Where do all HTTP calls happen?</div><div class="short">Only in <code>api.js</code> — the single service layer that adds the Bearer header, enforces timeouts, and normalises errors into friendly messages.</div><div class="where">frontend/api.js</div></div>
+<div class="qa"><div class="q">Q40. How is the token stored and attached?</div><div class="short"><code>auth.js</code> keeps it in localStorage and decodes claims for display; <code>api.js</code> attaches <code>Authorization: Bearer</code>. Verified server-side every call.</div><div class="where">frontend/auth.js</div></div>
+<div class="qa"><div class="q">Q41. How are errors shown to the user?</div><div class="short">Each failure becomes a typed ApiError with a client-safe message (network/timeout/auth/…); the UI shows a friendly state — never a raw stack trace.</div><div class="where">frontend/api.js; ui.js</div></div>
+<div class="qa"><div class="q">Q42. How does the dashboard get its numbers?</div><div class="short">Client-side from the findings list (<code>computeMetrics</code>) — there's no backend aggregate endpoint. The score is a transparent heuristic, clearly labelled.</div><div class="where">frontend/store.js</div></div>
+<div class="qa"><div class="q">Q43. How do you make the grounding visible?</div><div class="short">The UI renders a "Grounded &amp; Verified" badge from <code>citation_verified</code>, a Sources list, and an explicit "Abstained" state when the copilot declines.</div><div class="where">frontend/pages/finding.js, copilot.js</div></div>
+
+<h3>⚙️ Backend / Testing</h3>
+<div class="qa"><div class="q">Q44. How many tests, and what do they prove?</div><div class="short">282, offline &amp; deterministic. They prove auth (401), tenant isolation (403), gateway behaviour (retry/breaker/injection), retrieval ranking/abstention, and every endpoint's happy path.</div><div class="where">tests/unit/*</div></div>
+<div class="qa"><div class="q">Q45. What are the quality gates?</div><div class="short">ruff, black --check, mypy --strict (domain+application), lint-imports (4 contracts), pytest --cov (~85%). All in CI.</div><div class="where">.github/workflows/ci.yml</div></div>
+<div class="qa"><div class="q">Q46. How would a security reviewer test it manually?</div><div class="short">Cross-tenant token ⇒ 403; tampered token ⇒ 401; off-topic Copilot ⇒ abstains; check <code>approved:false</code> on remediation.</div><div class="where">docs/frontend/CLIENT_TESTING_GUIDE.md</div></div>
+<div class="qa"><div class="q">Q47. Why Decimal for money, not float?</div><div class="short">Floats accumulate rounding error; cost accounting and MAD figures use Decimal so money is exact.</div><div class="where">domain/llm/models.py ModelCost</div></div>
+<div class="qa"><div class="q">Q48. Why <code>extra="forbid"</code> on models?</div><div class="short">An unexpected/typo'd field is a contract violation that fails loudly at the boundary, not silently — a security posture.</div><div class="where">domain/_base.py</div></div>
+<div class="qa"><div class="q">Q49. How is the Core client swapped stub↔http?</div><div class="short">A factory reads <code>CIQ_CORE_CLIENT</code>; both implement the <code>CoreClient</code> port so nothing else changes. The caller's token is forwarded for end-to-end identity.</div><div class="where">infrastructure/core/factory.py</div></div>
+<div class="qa"><div class="q">Q50. Why is <code>Sleeper</code> a port?</div><div class="short">So retry backoff is deterministic in tests — inject a fake sleeper and assert the schedule with no real time elapsed.</div><div class="where">domain/ports/gateway.py</div></div>
+<div class="qa"><div class="q">Q51. What are the biggest limitations?</div><div class="short">Backend PDF export &amp; corpus browsing are future; live Anthropic/pgvector/http-Core paths are coded but default-off (offline for reproducibility); dashboard aggregates are client-side.</div><div class="where">§4.5</div></div>
+<div class="qa"><div class="q">Q52. If you had another week, what next?</div><div class="short">A backend aggregate/report-PDF endpoint, a corpus-browse API, live-provider integration tests, and server-side conversation history.</div><div class="where">§4.5 / roadmap</div></div>
+</section>
+
+<section class="page pb">
+<h2>5.2 File-identification quiz</h2>
+<p>Cover the right column. Say the file's job aloud, then check.</p>
+<table>
+<tr><th>Prompt</th><th>Answer</th></tr>
+<tr><td>What is the responsibility of <code>composition.py</code>?</td><td>The composition root — the only file that imports infra + presentation; builds all concretes, the container, the app, the middleware, and mounts the frontend.</td></tr>
+<tr><td>What happens inside <code>asgi.py</code>?</td><td><code>app = build_app()</code> — creates the module-level ASGI object uvicorn imports by string.</td></tr>
+<tr><td>Role of <code>CoreClient</code> (port)?</td><td>Read findings from the Core Service (list/get), tenant-scoped, forwarding the caller's token. Stub (offline) or http adapter.</td></tr>
+<tr><td>Purpose of the <code>LLMProvider</code> port?</td><td>The provider-agnostic interface (generate/stream/embed/count_tokens) the gateway depends on so it never couples to a vendor SDK.</td></tr>
+<tr><td>What does <code>EnrichmentGraph</code> do?</td><td>A LangGraph state graph: retrieve → (route) → generate or abstain → verify. Backs <code>/ai/enrich</code>.</td></tr>
+<tr><td>What does the frontend <code>api.js</code> do?</td><td>The single HTTP layer: attaches the Bearer token, enforces timeouts, and normalises errors into client-safe messages.</td></tr>
+<tr><td>What does <code>ai_gateway.py</code> enforce?</td><td>Rate-limit → budget → injection scan → cache → routed provider with retry/circuit-breaker → cost accounting. The one door to every model call.</td></tr>
+<tr><td>What does <code>grounding.py</code> guarantee?</td><td><code>verify_citations</code> — every cited control must appear in retrieved context; policy sets <code>citation_verified</code>, not the model.</td></tr>
+<tr><td>What does <code>tenant_isolation.py</code> do?</td><td><code>assert_same_tenant</code> — rejects a finding whose tenant differs from the caller's (403). Rule 1 at the boundary.</td></tr>
+<tr><td>What does <code>settings.py</code> hold?</td><td>All configuration, validated once and frozen; secrets as <code>SecretStr</code>; the <code>CIQ_</code> env prefix.</td></tr>
+</table>
+
+<h2 class="pb">5.3 ⏱️ The 30-minute revision cheat sheet</h2>
+<div class="box must"><span class="lab">🔥 READ THIS RIGHT BEFORE YOU PRESENT</span></div>
+<div class="grid2">
+<div class="card"><h4>Architecture (draw it)</h4>
+<pre class="flow">Frontend (SPA) ──HTTP──►
+Presentation (FastAPI routers)
+      ▼ depends on
+Application (gateway · graphs · agents · RAG)
+      ▼ ports only
+Domain (entities · ports · policies)   ◄── pure
+      ▲ implemented by
+Infrastructure (providers · auth · core · stores)
+   ← wired by composition.py (root) →</pre>
+<small>Deps point inward. 4 import-linter contracts enforce it in CI.</small></div>
+
+<div class="card"><h4>Startup</h4>
+<pre class="flow">python -m complianceiq
+ → __main__ → uvicorn(asgi:app)
+ → asgi: app = build_app()
+ → composition: build_container
+   (gateway→RAG→agents→auth→core→obs)
+   → create_app → middleware
+   → mount frontend → seed corpus
+ → ready @ :8000</pre></div>
+
+<div class="card"><h4>AI Gateway order</h4>
+<pre class="flow">rate-limit → budget → injection
+ → cache → route → provider
+ (retry+jitter, circuit-breaker)
+ → cost/ledger → return</pre>
+<small>gateway/ai_gateway.py — one door.</small></div>
+
+<div class="card"><h4>RAG pipeline</h4>
+<pre class="flow">semantic + lexical
+ → RRF → rerank → MMR
+ → score threshold
+ → (empty ⇒ ABSTAIN)
+ → context → generate → verify</pre>
+<small>knowledge/retrieval.py.</small></div>
+
+<div class="card"><h4>Auth / JWT</h4>
+<pre class="flow">Bearer token → get_auth_context
+ → verify (alg-pin, sig, exp, iss/aud)
+ → AuthContext{sub,tenant,roles}
+401 bad token · 403 wrong tenant
+Verify-only; Core issues (RS256)</pre></div>
+
+<div class="card"><h4>Frontend/backend</h4>
+<pre class="flow">Same origin :8000
+ StaticFiles("/") serves SPA
+ api.js → /api/v1/... (Bearer)
+ No CORS · no build step
+ pages → api.js → JSON → render</pre></div>
+</div>
+
+<div class="box say"><span class="lab">🗣️ THE 4 RULES · THE 4 CONTRACTS · THE NUMBERS</span>
+<strong>Rules:</strong> tenant isolation · no auto-remediation · grounding (cite/verify/abstain) · injection defense.
+<strong>Contracts:</strong> app→domain only · domain has no frameworks · application has no outer layers · presentation ⊥ infrastructure.
+<strong>Numbers:</strong> 282 tests · mypy --strict · 4/4 contracts · ruff+black clean · 8 AI endpoints · 5 frameworks · 6 LLM graphs.</div>
+
+<div class="box rem"><span class="lab">🎯 THE MONEY SENTENCE</span>"ComplianceIQ turns a compliance finding into a grounded, cited answer: the endpoint authenticates and tenant-checks, a bounded agent runs a LangGraph workflow that retrieves real controls via hybrid RAG and generates through a hardened AI Gateway — or abstains — and a policy verifies every citation before the frontend renders it. Every layer is testable in isolation because dependencies only point inward, and that rule is enforced by CI."</div>
+</section>
+
+<section class="page pb">
+<h2>5.4 The 30 concepts you MUST know</h2>
+<ol style="columns:2; column-gap:24px; font-size:9.6px;">
+<li>The four-layer Clean Architecture &amp; the inward dependency rule</li>
+<li>The 4 import-linter contracts (enforced in CI)</li>
+<li>Composition root = the single wiring file</li>
+<li>Ports vs adapters (dependency inversion)</li>
+<li>The <code>Container</code> Protocol (structural DI in presentation)</li>
+<li>Startup chain: <code>__main__ → asgi → build_app → build_container</code></li>
+<li>The AI Gateway as the single choke point</li>
+<li>Gateway check order (rate-limit→budget→injection→cache→route)</li>
+<li>Circuit breaker (CLOSED/OPEN/HALF_OPEN)</li>
+<li>Retry with full jitter + injected Sleeper</li>
+<li>Tenant-scoped, content-addressed cache keys</li>
+<li>Provider routing as data (<code>ModelSpec</code>, RoutingTable)</li>
+<li>The fake provider = offline default</li>
+<li>Hybrid RAG: semantic + lexical</li>
+<li>RRF (fusion) and MMR (diversity)</li>
+<li>The score threshold → abstain</li>
+<li>Grounding: <code>verify_citations</code> sets <code>citation_verified</code></li>
+<li>Abstention as a first-class outcome</li>
+<li>LangGraph state graphs (retrieve→generate/abstain)</li>
+<li>Bounded agents + ToolSession (budgets, allow-list)</li>
+<li>Prompt-injection scan at the gateway (trusted vs untrusted)</li>
+<li>The 4 non-negotiable rules</li>
+<li>JWT verify-only; Core issues tokens</li>
+<li>HS256 (dev) vs RS256 (prod), same port, algorithm pinning</li>
+<li>Auth (401) vs authorization/tenant (403)</li>
+<li>Deterministic financial model (model narrates, can't change numbers)</li>
+<li>Same-origin serving (StaticFiles mount, no CORS)</li>
+<li>Frontend <code>api.js</code> = single fetch layer</li>
+<li>The error envelope (no stack traces leak)</li>
+<li>Quality gates: ruff/black/mypy --strict/lint-imports/pytest</li>
+</ol>
+
+<h2>5.5 The 20 files you MUST understand</h2>
+<ol style="columns:2; column-gap:24px; font-size:9.6px;">
+<li><code>composition.py</code> — the wiring root</li>
+<li><code>asgi.py</code> / <code>__main__.py</code> — entry points</li>
+<li><code>presentation/app.py</code> — FastAPI factory</li>
+<li><code>presentation/container.py</code> — DI + <code>get_auth_context</code></li>
+<li><code>presentation/routers/ai.py</code> — the 8 AI endpoints</li>
+<li><code>presentation/routers/findings.py</code> — findings read API</li>
+<li><code>application/gateway/ai_gateway.py</code> — the choke point</li>
+<li><code>application/gateway/routing.py</code> — model routing</li>
+<li><code>application/gateway/circuit_breaker.py</code> / <code>retry.py</code></li>
+<li><code>application/knowledge/retrieval.py</code> — HybridRetriever</li>
+<li><code>application/knowledge/fusion.py</code> — RRF + MMR</li>
+<li><code>application/graphs/enrichment.py</code> — the graph template</li>
+<li><code>application/agents/base.py</code> — BoundedAgent</li>
+<li><code>domain/ports/llm.py</code> / <code>core.py</code> — key ports</li>
+<li><code>domain/policies/grounding.py</code> — verify_citations</li>
+<li><code>domain/policies/prompt_safety.py</code> — injection scan</li>
+<li><code>domain/policies/tenant_isolation.py</code> — assert_same_tenant</li>
+<li><code>infrastructure/auth/jwt_base.py</code> — verify pipeline</li>
+<li><code>infrastructure/config/settings.py</code> — all config</li>
+<li><code>frontend/assets/js/api.js</code> + <code>app.js</code> — the SPA core</li>
+</ol>
+
+<h2>5.6 The 20 questions you MUST be able to answer</h2>
+<ol style="font-size:9.8px;">
+<li>What is ComplianceIQ, and what does it deliberately <em>not</em> do?</li>
+<li>Draw the architecture and explain the dependency rule.</li>
+<li>How is that rule <em>enforced</em> (not just described)?</li>
+<li>Trace <code>python -m complianceiq</code> to "ready."</li>
+<li>Why a single composition root, and what may it import?</li>
+<li>What is the AI Gateway and what does it enforce, in order?</li>
+<li>How does the gateway prevent cross-tenant cache leaks?</li>
+<li>Explain the RAG pipeline end to end.</li>
+<li>Why hybrid retrieval? What are RRF and MMR?</li>
+<li>How do you prevent hallucination — what is grounding here?</li>
+<li>What triggers abstention, and why is that a feature?</li>
+<li>Why LangGraph instead of plain functions?</li>
+<li>How are agents kept safe/bounded?</li>
+<li>How is authentication enforced, and 401 vs 403?</li>
+<li>HS256 vs RS256 — why both, and how is downgrade prevented?</li>
+<li>How is prompt injection defended, and where?</li>
+<li>How does the frontend communicate with the backend (no CORS)?</li>
+<li>Where do all frontend HTTP calls live, and why one place?</li>
+<li>How is the project validated (tests + gates)?</li>
+<li>What are the honest limitations and what's next?</li>
+</ol>
+
+<hr>
+<p class="center" style="color:var(--muted); font-size:9px;">ComplianceIQ — 4-Hour Field Guide · built from the actual repository · every claim points to a real file, class, or endpoint.<br>You can now explain the system from the browser to the AI/RAG pipeline, authentication, knowledge base, and infrastructure — and defend why it's built this way.</p>
+</section>
+
+</body>
+</html>

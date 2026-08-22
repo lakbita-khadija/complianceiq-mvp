@@ -1,0 +1,318 @@
+# Security Group rules (Phase 3B senior catalog).
+#
+# Grounded in blueprint §15: "règles restrictives" (compliant) vs
+# "0.0.0.0/0 sur port sensible" (non-compliant). `unrestricted_ingress_ports`
+# and `has_unrestricted_ingress` are factual attributes computed by the
+# normalizer (infrastructure/cloud/aws/normalizers/security_group.py) —
+# this file is where "which ports are sensitive" is actually decided,
+# as a Rule concern rather than an Infrastructure one.
+#
+# The last rule below uses the ALLOWS relationship
+# (security-group -> security-group, wired by
+# infrastructure/cloud/aws/normalizers/security_group.py's
+# extract_allows_relationships) to demonstrate genuine cross-resource
+# evaluation: a security group whose own rules look fine can still be
+# exposed transitively if it grants access to a group that is itself
+# wide open.
+rules:
+  - id: security-group-ssh-open-to-world
+    applies_to_resource_type: security_group
+    framework: iso_27001
+    control_id: A.8.20
+    domain: network
+    severity: critical
+    confidence: high
+    service: ec2
+    version: "1.1.0"
+    title: "Security group allows SSH (22) from the entire internet"
+    description: "An ingress rule permits TCP/22 from 0.0.0.0/0 or ::/0."
+    rationale: "SSH exposed to the internet is a top initial-access vector for opportunistic scanning and credential-stuffing/brute-force attacks."
+    condition:
+      field: unrestricted_ingress_ports
+      operator: contains
+      value: 22
+    evidence_template: "Security group {resource_id} allows unrestricted ingress on port 22 (open ports: {unrestricted_ingress_ports})."
+    tags: [network, exposure, ssh]
+    framework_mappings:
+      - framework: cis_aws
+        control: "5.2"
+        version: "1.5.0"
+        status: verified
+        provenance: >-
+          CIS AWS Foundations Benchmark v1.5.0, Section 5.2 (Ensure no
+          security groups allow ingress from 0.0.0.0/0 to remote server
+          administration ports) — mapping technically reviewed against the
+          benchmark recommendation and the configuration evaluated by this
+          rule. The rule reports port 22 present in the group's
+          unrestricted-ingress set, and SSH is the remote administration
+          port the recommendation names. Version pinned because CIS
+          renumbers sections between editions.
+      - framework: iso_27001
+        control: "A.8.20"
+        version: "2022"
+        status: verified
+        provenance: >-
+          ISO/IEC 27001:2022, Annex A, Control A.8.20 (Networks security) —
+          mapping technically reviewed against the control objective and the
+          security behaviour evaluated by this rule. A.8.20 requires networks
+          to be secured and controlled to protect the systems using them; a
+          security group admitting SSH from the entire internet is the
+          absence of that control at the instance boundary. This restates the
+          rule's own primary control, which the catalog merges, so the
+          primary is upgraded rather than duplicated.
+      - framework: nist_csf
+        control: "PR.IR-01"
+        version: "2.0"
+        status: verified
+        provenance: >-
+          NIST Cybersecurity Framework 2.0, Subcategory PR.IR-01 (networks
+          and environments are protected from unauthorised logical access and
+          usage) — mapping technically reviewed against the cybersecurity
+          outcome addressed by this rule. Unrestricted internet ingress to an
+          administrative port is unauthorised logical access made reachable
+          by configuration.
+      - framework: soc_2
+        control: "CC6.6"
+        version: "2017"
+        status: verified
+        provenance: >-
+          SOC 2 Trust Services Criteria (2017), CC6.6 — mapping technically
+          reviewed against the applicable security objective. CC6.6 concerns
+          logical access measures protecting against threats from sources
+          OUTSIDE the system boundary, which is exactly the exposure a
+          0.0.0.0/0 SSH rule creates.
+    remediation:
+      summary: "Restrict SSH ingress to known administrative CIDRs, or remove it in favor of Session Manager."
+      why_it_matters: "Any host on the internet can currently attempt to connect to SSH on instances protected by this group."
+      how_to_fix: "Replace the 0.0.0.0/0 source with a specific CIDR (VPN/bastion range), or use AWS Systems Manager Session Manager instead of exposing SSH at all."
+
+  - id: security-group-rdp-open-to-world
+    applies_to_resource_type: security_group
+    framework: iso_27001
+    control_id: A.8.20
+    domain: network
+    severity: critical
+    confidence: high
+    service: ec2
+    version: "1.1.0"
+    title: "Security group allows RDP (3389) from the entire internet"
+    description: "An ingress rule permits TCP/3389 from 0.0.0.0/0 or ::/0."
+    rationale: "RDP exposed to the internet is a top ransomware initial-access vector."
+    condition:
+      field: unrestricted_ingress_ports
+      operator: contains
+      value: 3389
+    evidence_template: "Security group {resource_id} allows unrestricted ingress on port 3389 (open ports: {unrestricted_ingress_ports})."
+    tags: [network, exposure, rdp]
+    framework_mappings:
+      - framework: cis_aws
+        control: "5.3"
+        version: "1.5.0"
+        status: verified
+        provenance: >-
+          CIS AWS Foundations Benchmark v1.5.0, Section 5.3 (Ensure no
+          security groups allow ingress from 0.0.0.0/0 to port 3389) —
+          mapping technically reviewed against the recommendation and the
+          `unrestricted_ingress_ports` list this rule reads. The sibling
+          rule security-group-ssh-open-to-world carries 5.2 for port 22 on
+          the same basis. Version pinned because CIS renumbers sections
+          between editions — this catalog's numbering places networking in
+          section 5, which is v1.5.0 or later.
+      - framework: iso_27001
+        control: "A.8.20"
+        version: "2022"
+        status: verified
+        provenance: >-
+          ISO/IEC 27001:2022, Annex A, Control A.8.20 (Networks security)
+          — mapping technically reviewed against the control objective and
+          the configuration evaluated by this rule. A.8.20 requires
+          networks to be secured, managed and controlled; an ingress rule
+          permitting 0.0.0.0/0 to the Windows remote-administration port
+          is the absence of that control on the administrative path
+          itself. This restates the rule's own primary control, which the
+          catalog merges.
+      - framework: nist_csf
+        control: "PR.IR-01"
+        version: "2.0"
+        status: verified
+        provenance: >-
+          NIST Cybersecurity Framework 2.0, Subcategory PR.IR-01 (Networks
+          and environments are protected from unauthorized access and
+          usage) — mapping technically reviewed. RDP reachable from the
+          whole internet leaves the network boundary this outcome depends
+          on unenforced on the highest-value port on a Windows host.
+      - framework: nist_800_53
+        control: "SC-7"
+        version: "Rev. 5"
+        status: verified
+        provenance: >-
+          NIST SP 800-53 Rev. 5, Control SC-7 (Boundary Protection) —
+          mapping technically reviewed. SC-7 requires external connections
+          only through managed interfaces; a 0.0.0.0/0 ingress rule on
+          port 3389 is a direct external interface with no boundary.
+      - framework: soc_2
+        control: "CC6.6"
+        version: "2017"
+        status: verified
+        provenance: >-
+          AICPA Trust Services Criteria (2017, with 2022 points of focus),
+          Criterion CC6.6 — mapping technically reviewed. CC6.6 addresses
+          logical access security measures against threats from sources
+          outside the system boundaries; this rule identifies an
+          administrative service reachable from exactly those sources.
+    remediation:
+      summary: "Restrict RDP ingress to known administrative CIDRs, or remove it in favor of Session Manager/Fleet Manager."
+      why_it_matters: "Any host on the internet can currently attempt to connect to RDP on instances protected by this group."
+      how_to_fix: "Replace the 0.0.0.0/0 source with a specific CIDR, or use AWS Systems Manager Fleet Manager instead of exposing RDP at all."
+
+  - id: security-group-mysql-open-to-world
+    applies_to_resource_type: security_group
+    framework: iso_27001
+    control_id: A.8.20
+    domain: network
+    severity: critical
+    confidence: high
+    service: ec2
+    version: "1.0.0"
+    title: "Security group allows MySQL/Aurora (3306) from the entire internet"
+    description: "An ingress rule permits TCP/3306 from 0.0.0.0/0 or ::/0."
+    rationale: "A database port open to the internet exposes the data tier directly, bypassing any application-layer access control."
+    condition:
+      field: unrestricted_ingress_ports
+      operator: contains
+      value: 3306
+    evidence_template: "Security group {resource_id} allows unrestricted ingress on port 3306 (open ports: {unrestricted_ingress_ports})."
+    tags: [network, exposure, database]
+    remediation:
+      summary: "Restrict database ingress to the application tier's security group only."
+      why_it_matters: "Any host on the internet can currently attempt to connect directly to a MySQL/Aurora endpoint protected by this group."
+      how_to_fix: "Replace the 0.0.0.0/0 source with a security-group reference to the application tier, never a public CIDR."
+
+  - id: security-group-postgres-open-to-world
+    applies_to_resource_type: security_group
+    framework: iso_27001
+    control_id: A.8.20
+    domain: network
+    severity: critical
+    confidence: high
+    service: ec2
+    version: "1.0.0"
+    title: "Security group allows PostgreSQL (5432) from the entire internet"
+    description: "An ingress rule permits TCP/5432 from 0.0.0.0/0 or ::/0."
+    rationale: "A database port open to the internet exposes the data tier directly, bypassing any application-layer access control."
+    condition:
+      field: unrestricted_ingress_ports
+      operator: contains
+      value: 5432
+    evidence_template: "Security group {resource_id} allows unrestricted ingress on port 5432 (open ports: {unrestricted_ingress_ports})."
+    tags: [network, exposure, database]
+    remediation:
+      summary: "Restrict database ingress to the application tier's security group only."
+      why_it_matters: "Any host on the internet can currently attempt to connect directly to a PostgreSQL endpoint protected by this group."
+      how_to_fix: "Replace the 0.0.0.0/0 source with a security-group reference to the application tier, never a public CIDR."
+
+  - id: security-group-ftp-open-to-world
+    applies_to_resource_type: security_group
+    framework: iso_27001
+    control_id: A.8.20
+    domain: network
+    severity: high
+    confidence: high
+    service: ec2
+    version: "1.0.0"
+    title: "Security group allows FTP (21) from the entire internet"
+    description: "An ingress rule permits TCP/21 from 0.0.0.0/0 or ::/0."
+    rationale: "FTP transmits credentials and data in plaintext; internet exposure compounds an already-weak protocol."
+    condition:
+      field: unrestricted_ingress_ports
+      operator: contains
+      value: 21
+    evidence_template: "Security group {resource_id} allows unrestricted ingress on port 21 (open ports: {unrestricted_ingress_ports})."
+    tags: [network, exposure, ftp]
+    remediation:
+      summary: "Remove public FTP ingress; migrate to SFTP/FTPS behind restricted access if file transfer is still required."
+      why_it_matters: "FTP credentials and data are sent in plaintext and are trivially interceptable, and this port is reachable from the entire internet."
+      how_to_fix: "Restrict the source CIDR, and prefer AWS Transfer Family (SFTP) over plain FTP."
+
+  - id: security-group-telnet-open-to-world
+    applies_to_resource_type: security_group
+    framework: iso_27001
+    control_id: A.8.20
+    domain: network
+    severity: high
+    confidence: high
+    service: ec2
+    version: "1.0.0"
+    title: "Security group allows Telnet (23) from the entire internet"
+    description: "An ingress rule permits TCP/23 from 0.0.0.0/0 or ::/0."
+    rationale: "Telnet is unencrypted and effectively unused for legitimate modern administration — its presence usually indicates legacy equipment or a misconfiguration."
+    condition:
+      field: unrestricted_ingress_ports
+      operator: contains
+      value: 23
+    evidence_template: "Security group {resource_id} allows unrestricted ingress on port 23 (open ports: {unrestricted_ingress_ports})."
+    tags: [network, exposure, telnet]
+    remediation:
+      summary: "Remove Telnet ingress entirely; use SSH for remote administration."
+      why_it_matters: "Telnet sends all traffic, including credentials, unencrypted, and this port is reachable from the entire internet."
+      how_to_fix: "Remove the rule; if the device genuinely requires Telnet, restrict it to a management CIDR and plan a migration off it."
+
+  - id: security-group-unrestricted-ingress-any-port
+    applies_to_resource_type: security_group
+    framework: iso_27001
+    control_id: A.8.20
+    domain: network
+    severity: high
+    confidence: medium
+    service: ec2
+    version: "1.0.0"
+    title: "Security group has at least one ingress rule open to the entire internet"
+    description: >
+      Composite catch-all: true whenever any ingress rule (single-port
+      or port-range/all-traffic) permits 0.0.0.0/0 or ::/0, regardless
+      of which specific port. Complements the named-port rules above,
+      which only fire for individually-enumerated single-port rules.
+    rationale: "A wide port range or 'all traffic' rule opened to the internet is at least as risky as any single sensitive port, but isn't caught by the single-port rules above (see normalizers/security_group.py's documented single-port-only limitation)."
+    condition:
+      field: has_unrestricted_ingress
+      operator: equals
+      value: true
+    evidence_template: "Security group {resource_id} has at least one ingress rule open to 0.0.0.0/0 or ::/0 ({ingress_rule_count} ingress rule(s) total)."
+    tags: [network, exposure, composite]
+    remediation:
+      summary: "Review every ingress rule on this group and restrict any 0.0.0.0/0 or ::/0 source."
+      why_it_matters: "At least one rule on this group accepts traffic from anywhere on the internet."
+      how_to_fix: "Replace broad public CIDRs with specific ranges or security-group references; see the port-specific findings on this same resource for named risky ports."
+
+  - id: security-group-allows-another-open-security-group
+    applies_to_resource_type: security_group
+    framework: iso_27001
+    control_id: A.8.20
+    domain: network
+    severity: high
+    confidence: medium
+    service: ec2
+    version: "1.0.0"
+    title: "Security group grants access to another security group that is itself open to the internet"
+    description: >
+      Cross-resource check using the ALLOWS graph relationship
+      (security-group -> security-group, from UserIdGroupPairs
+      references): true if this group references another security
+      group that itself has unrestricted ingress. This group's own
+      rules can look perfectly fine while still being transitively
+      exposed through the group it trusts.
+    rationale: "Security-group chaining is a common pattern (e.g. an app tier trusting a bastion's group); if the trusted group is itself wide open, the trust relationship inherits that exposure."
+    condition:
+      relationship: allows
+      direction: outgoing
+      target_type: security_group
+      where:
+        field: has_unrestricted_ingress
+        operator: equals
+        value: true
+    evidence_template: "Security group {resource_id} grants access to another security group that itself has unrestricted internet ingress."
+    tags: [network, exposure, relationship, composite]
+    remediation:
+      summary: "Fix the unrestricted ingress on the referenced (trusted) security group."
+      why_it_matters: "This group's own rules look fine, but a security group it trusts is itself open to the internet, transitively widening this group's real exposure."
+      how_to_fix: "Locate the referenced security group's own finding and restrict its unrestricted ingress rule."

@@ -1,0 +1,540 @@
+# S3 bucket rules (Phase 3B senior catalog).
+#
+# Grounded in blueprint §15's Terraform module table ("bucket privé,
+# chiffré, versionné" vs "bucket public, non chiffré") and extended
+# with the bucket-policy and public-access-block facts collected in
+# Phase 3B (infrastructure/cloud/aws/resource_collectors/s3.py).
+#
+# Each condition describes the VIOLATION state: MATCHED -> the
+# condition held -> the rule engine's EvaluationResult maps to
+# FindingStatus.FAIL (application/rules/evaluate_rules.py).
+#
+# control_id/framework_mappings values are illustrative, standard
+# public references (CIS AWS Foundations Benchmark, NIST 800-53,
+# ISO 27001 Annex A) — not a certified/authoritative mapping. Only
+# mappings a maintainer has actually checked against the published
+# benchmark text are marked `status: verified`; everything else stays
+# `unresolved` (the Rule default) rather than being fabricated.
+rules:
+  # PRIMARY CONTROL CORRECTED (traceability hardening, Cluster 1).
+  #   A.8.24 Use of cryptography -> A.8.3 Information access restriction
+  #
+  # The A.8.3 mapping below was already recorded as a verified SECONDARY,
+  # with an AUDIT NOTE saying it was the control this rule's primary
+  # should have named. That note has now been acted on: A.8.3 is the
+  # primary, and the secondary that restates it is what the catalog
+  # merges to keep the primary auditable.
+  #
+  # `version` is bumped so the change is traceable. Findings written
+  # before this carry the old rule_version AND the old control_id;
+  # findings after carry both new. Logical finding identity
+  # (tenant:account:resource:rule) is untouched, so this is the same
+  # finding re-cited rather than a new one.
+  - id: s3-bucket-public
+    applies_to_resource_type: s3_bucket
+    framework: iso_27001
+    control_id: A.8.3
+    domain: storage
+    severity: critical
+    confidence: high
+    service: s3
+    version: "1.2.0"
+    title: "S3 bucket ACL grants access to the public"
+    description: >
+      The bucket's ACL grants read or write access to the well-known
+      AllUsers or AuthenticatedUsers groups, making its contents
+      readable by anyone on the internet (or anyone with an AWS
+      account, for AuthenticatedUsers).
+    rationale: >
+      Publicly readable/writable S3 buckets are one of the most common
+      causes of real-world cloud data breaches; ACL-based exposure is
+      also easy to introduce accidentally (e.g. a misapplied
+      `public-read` canned ACL).
+    condition:
+      field: public
+      operator: equals
+      value: true
+    evidence_template: "Bucket {resource_id} has an ACL grant to a public group (region {region})."
+    tags: [s3, exposure, data-protection]
+    references:
+      - "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html"
+    framework_mappings:
+      # --- AUDIT NOTE, RESOLVED (raised batch 1, closed by the
+      # traceability hardening correction).
+      #
+      # Batch 1 recorded that this rule's primary, `A.8.24 Use of
+      # cryptography`, was technically incorrect — the rule reads a
+      # bucket ACL, evaluates no cryptographic control, and enabling
+      # encryption would not change its outcome by one bit — and left it
+      # `unresolved` rather than changing it, because correcting the nine
+      # rules that shared the error was a separate, explicit migration.
+      #
+      # That migration has now happened. The primary is `A.8.3
+      # Information access restriction`, the mapping below restates it,
+      # and the catalog merges the two so the primary is `verified`
+      # rather than an unproven assertion. `version` was bumped to mark
+      # the boundary between findings citing the old control and findings
+      # citing the new one.
+      #
+      # Kept rather than deleted because the reasoning is the record of
+      # why the citation on historical findings differs from the current
+      # one — which is the question an auditor will actually ask.
+      #
+      # docs/reports/compliance-mapping-audit.md §1.3 and §6.
+      - framework: iso_27001
+        control: "A.8.3"
+        version: "2022"
+        status: verified
+        provenance: >-
+          ISO/IEC 27001:2022, Annex A, Control A.8.3 (Information access
+          restriction) — mapping technically reviewed against the control
+          objective and the security behaviour evaluated by this rule. The
+          rule detects a bucket ACL granting read or write to AllUsers or
+          AuthenticatedUsers, i.e. stored information reachable without any
+          access restriction, which is precisely the condition A.8.3
+          requires to be prevented. This restates the rule's own primary
+          control, which the catalog merges.
+      - framework: cis_aws
+        control: "2.1.5"
+        version: "1.5.0"
+        status: verified
+        provenance: >-
+          CIS AWS Foundations Benchmark v1.5.0, Section 2.1.5 (Ensure that
+          S3 Buckets are configured with 'Block public access') — mapping
+          technically reviewed against the benchmark recommendation and the
+          configuration evaluated by this rule. Block Public Access's
+          BlockPublicAcls and IgnorePublicAcls settings exist specifically to
+          neutralise the public ACL grant this rule detects, so the rule
+          reports the exact condition the recommendation prevents. Version
+          pinned because CIS renumbers sections between editions.
+      - framework: nist_csf
+        control: "PR.AA-05"
+        version: "2.0"
+        status: verified
+        provenance: >-
+          NIST Cybersecurity Framework 2.0, Subcategory PR.AA-05 (access
+          permissions, entitlements and authorisations are managed and
+          enforced, incorporating least privilege) — mapping technically
+          reviewed against the cybersecurity outcome addressed by this rule.
+          A bucket ACL granting AllUsers is an entitlement that grants the
+          broadest possible audience, which is the direct negation of the
+          least-privilege outcome this subcategory describes.
+      - framework: soc_2
+        control: "CC6.1"
+        version: "2017"
+        status: verified
+        provenance: >-
+          SOC 2 Trust Services Criteria (2017), CC6.1 — mapping technically
+          reviewed against the applicable logical access objective. CC6.1
+          concerns logical access security over protected information
+          assets; a bucket whose ACL admits anonymous principals has no
+          logical access restriction over the data it holds.
+      - framework: nist_800_53
+        control: AC-3
+        version: "Rev. 5"
+        status: verified
+        provenance: >-
+          NIST SP 800-53 Rev. 5, AC-3 (Access Enforcement) — pre-existing
+          mapping, reviewed during the compliance mapping audit rather than
+          added. AC-3 requires enforcement of approved authorisations for
+          logical access; a public ACL grant is the absence of that
+          enforcement on the bucket. Retained as a distinct framework from
+          `nist_csf`, which is an outcome taxonomy rather than a control
+          catalog.
+    remediation:
+      summary: "Remove the public ACL grant and enable S3 Block Public Access."
+      why_it_matters: "Anyone on the internet can currently read (or write) this bucket's contents."
+      how_to_fix: >
+        Remove the AllUsers/AuthenticatedUsers grant from the bucket
+        ACL, then enable S3 Block Public Access at the bucket or
+        account level so this can't silently reoccur.
+      automation_example: >
+        aws s3api put-public-access-block --bucket <bucket> \
+          --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+
+  - id: s3-bucket-not-encrypted
+    applies_to_resource_type: s3_bucket
+    framework: iso_27001
+    control_id: A.8.24
+    domain: storage
+    severity: high
+    confidence: high
+    service: s3
+    version: "1.1.0"
+    title: "S3 bucket has no default server-side encryption"
+    description: "The bucket has no default server-side encryption configuration (SSE-S3 or SSE-KMS)."
+    rationale: "Data at rest should be encrypted by default so a single misconfiguration elsewhere doesn't leave objects in plaintext."
+    condition:
+      field: encrypted
+      operator: equals
+      value: false
+    evidence_template: "Bucket {resource_id} has no default server-side encryption configured."
+    tags: [s3, encryption]
+    references:
+      - "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-encryption.html"
+    framework_mappings:
+      - framework: cis_aws
+        control: "2.1.1"
+        version: "1.5.0"
+        status: verified
+        provenance: >-
+          CIS AWS Foundations Benchmark v1.5.0, Section 2.1.1 (Ensure all
+          S3 buckets employ encryption-at-rest) — mapping technically
+          reviewed against the recommendation and the field this rule
+          reads. The edition matters more than usual here: later editions
+          renumber section 2.1, so this mapping is asserted for v1.5.0
+          specifically and must be re-checked, not assumed, if the catalog
+          moves to a newer benchmark.
+      - framework: iso_27001
+        control: "A.8.24"
+        version: "2022"
+        status: verified
+        provenance: >-
+          ISO/IEC 27001:2022, Annex A, Control A.8.24 (Use of
+          cryptography) — mapping technically reviewed. Unlike the
+          public-access rules that share this primary control (see
+          docs/reports/compliance-mapping-audit.md §1.3), default
+          server-side encryption is squarely within A.8.24's scope: the
+          rule reads whether cryptography is applied to the stored objects
+          at all. This restates the rule's own primary control, which the
+          catalog merges.
+      - framework: nist_csf
+        control: "PR.DS-01"
+        version: "2.0"
+        status: verified
+        provenance: >-
+          NIST Cybersecurity Framework 2.0, Subcategory PR.DS-01 (The
+          confidentiality, integrity, and availability of data-at-rest are
+          protected) — mapping technically reviewed. A direct fit rather
+          than a contributing one: the resource holds data at rest with no
+          encryption applied, which is the outcome PR.DS-01 names, unmet.
+      - framework: nist_800_53
+        control: "SC-28"
+        version: "Rev. 5"
+        status: verified
+        provenance: >-
+          NIST SP 800-53 Rev. 5, Control SC-28 (Protection of Information
+          at Rest) — mapping technically reviewed. SC-28 requires the
+          confidentiality and integrity of information at rest to be
+          protected; its cryptographic-protection enhancement is the
+          mechanism this setting turns on.
+      - framework: soc_2
+        control: "CC6.1"
+        version: "2017"
+        status: verified
+        provenance: >-
+          AICPA Trust Services Criteria (2017, with 2022 points of focus),
+          Criterion CC6.1 — mapping technically reviewed. CC6.1 covers
+          logical access security measures over protected information
+          assets and names the use of encryption to protect data among its
+          points of focus.
+    remediation:
+      summary: "Enable default server-side encryption on the bucket."
+      why_it_matters: "Without default encryption, objects can be uploaded in plaintext by any client that doesn't explicitly request encryption."
+      how_to_fix: "Configure a default bucket encryption rule (SSE-S3 or, preferably, SSE-KMS with a customer-managed key)."
+      automation_example: >
+        aws s3api put-bucket-encryption --bucket <bucket> \
+          --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"aws:kms"}}]}'
+
+  - id: s3-bucket-versioning-disabled
+    applies_to_resource_type: s3_bucket
+    framework: iso_27001
+    control_id: A.8.13
+    domain: storage
+    severity: medium
+    confidence: high
+    service: s3
+    version: "1.1.0"
+    title: "S3 bucket versioning is disabled"
+    description: "Object versioning is not enabled, so an overwrite or delete (including accidental or malicious) cannot be recovered."
+    rationale: "Versioning is the primary AWS-native control against accidental data loss and a precondition for effective ransomware/tamper recovery."
+    condition:
+      field: versioning_enabled
+      operator: equals
+      value: false
+    evidence_template: "Bucket {resource_id} does not have versioning enabled."
+    tags: [s3, data-protection, resilience]
+    framework_mappings:
+      - framework: cis_aws
+        control: "2.1.3"
+        status: unresolved
+        rationale: >-
+          Recorded without a benchmark edition. CIS renumbers sections
+          between editions, so "2.1.3" alone does not identify a
+          recommendation. The v1.5.0 sections checked so far were pinned
+          and verified one at a time; this one has not been checked yet.
+          Left unresolved rather than assumed.
+    remediation:
+      summary: "Enable versioning on the bucket."
+      why_it_matters: "Without versioning, an overwritten or deleted object is unrecoverable through S3 itself."
+      how_to_fix: "Enable versioning on the bucket."
+      automation_example: "aws s3api put-bucket-versioning --bucket <bucket> --versioning-configuration Status=Enabled"
+
+  # PRIMARY CONTROL CORRECTED (traceability hardening, Cluster 1).
+  #   A.8.24 Use of cryptography -> A.8.3 Information access restriction
+  #
+  # This rule detects public reachability of stored information. It reads
+  # no cryptographic setting and its finding says nothing about whether
+  # anything is encrypted, so A.8.24 was simply the wrong control — one
+  # of nine public-access rules that inherited it as a catch-all (see
+  # docs/reports/compliance-mapping-audit.md 1.3, which identified the
+  # pattern and deliberately deferred the fix pending this correction).
+  #
+  # A.8.3 requires access to information to be restricted in accordance
+  # with the access control policy, which is exactly what is absent here.
+  #
+  # `version` is bumped so the change is traceable. Findings written
+  # before this carry the old rule_version AND the old control_id;
+  # findings after carry both new. Logical finding identity
+  # (tenant:account:resource:rule) is untouched, so this is the same
+  # finding re-cited rather than a new one.
+  - id: s3-bucket-public-access-block-disabled
+    applies_to_resource_type: s3_bucket
+    framework: iso_27001
+    control_id: A.8.3
+    domain: storage
+    severity: high
+    confidence: high
+    service: s3
+    version: "1.1.0"
+    title: "S3 Block Public Access is not fully enabled"
+    description: >
+      One or more of the four S3 Block Public Access settings
+      (BlockPublicAcls, IgnorePublicAcls, BlockPublicPolicy,
+      RestrictPublicBuckets) is not enabled for this bucket.
+    rationale: "Block Public Access is the account/bucket-level safety net that prevents public exposure even if an ACL or bucket policy is later misconfigured."
+    condition:
+      field: public_access_block_enabled
+      operator: equals
+      value: false
+    evidence_template: "Bucket {resource_id} does not have all four S3 Block Public Access settings enabled."
+    tags: [s3, exposure]
+    framework_mappings:
+      - framework: iso_27001
+        control: "A.8.3"
+        version: "2022"
+        status: verified
+        provenance: >-
+          ISO/IEC 27001:2022, Annex A, Control A.8.3 (Information access
+          restriction) — mapping technically reviewed against the control
+          objective and the configuration evaluated by this rule. A.8.3
+          requires access to information and application system functions
+          to be restricted in accordance with the access control policy.
+          Block Public Access is the account- and bucket-level control that
+          makes that restriction enforceable regardless of any ACL or policy
+          set later; disabled, the restriction depends entirely on every
+          future configuration being correct.
+          This restates the rule's own primary control, which the
+          catalog merges.
+      - framework: cis_aws
+        control: "2.1.5"
+        status: unresolved
+        rationale: >-
+          Recorded without a benchmark edition. CIS renumbers sections
+          between editions, so "2.1.5" alone does not identify a
+          recommendation. `s3-bucket-public` pins the same number to
+          v1.5.0 with provenance; this rule detects a different
+          configuration and its fit against that recommendation has not
+          been checked, so it is not promoted by association.
+    remediation:
+      summary: "Enable all four S3 Block Public Access settings."
+      why_it_matters: "This is the last line of defense against a future ACL or bucket-policy misconfiguration making the bucket public."
+      how_to_fix: "Enable BlockPublicAcls, IgnorePublicAcls, BlockPublicPolicy, and RestrictPublicBuckets."
+      automation_example: >
+        aws s3api put-public-access-block --bucket <bucket> \
+          --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+
+  - id: s3-bucket-logging-disabled
+    applies_to_resource_type: s3_bucket
+    framework: iso_27001
+    control_id: A.8.15
+    domain: storage
+    severity: low
+    confidence: high
+    service: s3
+    version: "1.0.0"
+    title: "S3 server access logging is disabled"
+    description: "The bucket does not have server access logging enabled, so requests against it (including unauthorized ones) are not recorded."
+    rationale: "Access logs are frequently the only forensic evidence available after a suspected data exposure — enabling them costs nothing to configure."
+    condition:
+      field: logging_enabled
+      operator: equals
+      value: false
+    evidence_template: "Bucket {resource_id} does not have server access logging enabled."
+    tags: [s3, logging]
+    remediation:
+      summary: "Enable server access logging on the bucket."
+      why_it_matters: "Without access logs, investigating a suspected unauthorized access to this bucket has no evidence trail."
+      how_to_fix: "Enable server access logging to a dedicated (non-public) logging bucket."
+      automation_example: "aws s3api put-bucket-logging --bucket <bucket> --bucket-logging-status file://logging.json"
+
+  # PRIMARY CONTROL CORRECTED (traceability hardening, Cluster 1).
+  #   A.8.24 Use of cryptography -> A.8.3 Information access restriction
+  #
+  # This rule detects public reachability of stored information. It reads
+  # no cryptographic setting and its finding says nothing about whether
+  # anything is encrypted, so A.8.24 was simply the wrong control — one
+  # of nine public-access rules that inherited it as a catch-all (see
+  # docs/reports/compliance-mapping-audit.md 1.3, which identified the
+  # pattern and deliberately deferred the fix pending this correction).
+  #
+  # A.8.3 requires access to information to be restricted in accordance
+  # with the access control policy, which is exactly what is absent here.
+  #
+  # `version` is bumped so the change is traceable. Findings written
+  # before this carry the old rule_version AND the old control_id;
+  # findings after carry both new. Logical finding identity
+  # (tenant:account:resource:rule) is untouched, so this is the same
+  # finding re-cited rather than a new one.
+  - id: s3-bucket-policy-allows-public-access
+    applies_to_resource_type: s3_bucket
+    framework: iso_27001
+    control_id: A.8.3
+    domain: storage
+    severity: critical
+    confidence: high
+    service: s3
+    version: "1.1.0"
+    title: "S3 bucket policy grants access to any principal"
+    description: >
+      The bucket policy contains an unconditional Allow statement with
+      principal "*" — the bucket-policy exposure path, distinct from
+      (and not covered by) the ACL-based `s3-bucket-public` rule.
+    rationale: "Bucket-policy-based public exposure is at least as common as ACL-based exposure and is not visible from the ACL alone."
+    condition:
+      field: bucket_policy_allows_public_access
+      operator: equals
+      value: true
+    evidence_template: "Bucket {resource_id} has a bucket policy statement granting access to any principal."
+    tags: [s3, exposure, iam]
+    framework_mappings:
+      - framework: iso_27001
+        control: "A.8.3"
+        version: "2022"
+        status: verified
+        provenance: >-
+          ISO/IEC 27001:2022, Annex A, Control A.8.3 (Information access
+          restriction) — mapping technically reviewed against the control
+          objective and the configuration evaluated by this rule. A.8.3
+          requires access to information and application system functions
+          to be restricted in accordance with the access control policy.
+          A bucket policy with a wildcard principal grants access to callers
+          the access control policy never authorised — the restriction is
+          not weakened but removed.
+          This restates the rule's own primary control, which the
+          catalog merges.
+      - framework: cis_aws
+        control: "2.1.5"
+        status: unresolved
+        rationale: >-
+          Recorded without a benchmark edition. CIS renumbers sections
+          between editions, so "2.1.5" alone does not identify a
+          recommendation. `s3-bucket-public` pins the same number to
+          v1.5.0 with provenance; this rule detects a different
+          configuration and its fit against that recommendation has not
+          been checked, so it is not promoted by association.
+    remediation:
+      summary: "Remove the wildcard-principal statement from the bucket policy."
+      why_it_matters: "Any AWS principal (or, without a Condition, potentially anyone) currently has the access this statement grants."
+      how_to_fix: "Scope the bucket policy's Principal to specific accounts/roles, or add a narrowing Condition (e.g. aws:SourceVpce, aws:PrincipalOrgID)."
+
+  # PRIMARY CONTROL CORRECTED (traceability hardening, Cluster 1).
+  #   A.8.24 Use of cryptography -> A.8.3 Information access restriction
+  #
+  # This rule detects public reachability of stored information. It reads
+  # no cryptographic setting and its finding says nothing about whether
+  # anything is encrypted, so A.8.24 was simply the wrong control — one
+  # of nine public-access rules that inherited it as a catch-all (see
+  # docs/reports/compliance-mapping-audit.md 1.3, which identified the
+  # pattern and deliberately deferred the fix pending this correction).
+  #
+  # A.8.3 requires access to information to be restricted in accordance
+  # with the access control policy, which is exactly what is absent here.
+  #
+  # `version` is bumped so the change is traceable. Findings written
+  # before this carry the old rule_version AND the old control_id;
+  # findings after carry both new. Logical finding identity
+  # (tenant:account:resource:rule) is untouched, so this is the same
+  # finding re-cited rather than a new one.
+  - id: s3-bucket-publicly-exposed
+    applies_to_resource_type: s3_bucket
+    framework: iso_27001
+    control_id: A.8.3
+    domain: storage
+    severity: critical
+    confidence: medium
+    service: s3
+    version: "1.1.0"
+    title: "S3 bucket is exposed through any known public-access path"
+    description: >
+      Composite check: true if the bucket is public via ACL, via bucket
+      policy, or lacks a full Block Public Access configuration. A
+      single "is this bucket exposed" signal for dashboards/reporting,
+      complementing (not replacing) the three narrower rules above,
+      which each identify a specific exposure mechanism.
+    rationale: "A reviewer triaging exposure risk often wants one composite signal before drilling into which specific control is missing."
+    condition:
+      or:
+        - field: public
+          operator: equals
+          value: true
+        - field: bucket_policy_allows_public_access
+          operator: equals
+          value: true
+        - field: public_access_block_enabled
+          operator: equals
+          value: false
+    evidence_template: "Bucket {resource_id} is exposed through at least one public-access path (ACL, bucket policy, or missing Block Public Access)."
+    tags: [s3, exposure, composite]
+    remediation:
+      summary: "Investigate which of the three exposure rules (ACL/policy/Block Public Access) triggered and fix it directly."
+      why_it_matters: "This composite finding exists to catch any of three distinct exposure mechanisms; the narrower rules identify exactly which one applies."
+      how_to_fix: "See the `s3-bucket-public`, `s3-bucket-policy-allows-public-access`, and `s3-bucket-public-access-block-disabled` findings for this same bucket."
+    framework_mappings:
+      - framework: iso_27001
+        control: "A.8.3"
+        version: "2022"
+        status: verified
+        provenance: >-
+          ISO/IEC 27001:2022, Annex A, Control A.8.3 (Information access
+          restriction) — mapping technically reviewed against the control
+          objective and the configuration evaluated by this rule. A.8.3
+          requires access to information and application system functions
+          to be restricted in accordance with the access control policy.
+          This is the composite view: it fires when an ACL grant, a bucket
+          policy or a disabled Block Public Access leaves the bucket
+          reachable by any path. Whichever path triggered it, the outcome is
+          the same absence of restriction A.8.3 requires.
+          This restates the rule's own primary control, which the
+          catalog merges.
+
+  - id: s3-bucket-encryption-and-versioning-both-disabled
+    applies_to_resource_type: s3_bucket
+    framework: iso_27001
+    control_id: A.8.13
+    domain: storage
+    severity: high
+    confidence: high
+    service: s3
+    version: "1.0.0"
+    title: "S3 bucket has neither encryption nor versioning"
+    description: >
+      Composite check: true only when both default encryption AND
+      versioning are disabled — a bucket with neither has no
+      AWS-native protection against unauthorized read (no encryption)
+      or destructive overwrite/delete (no versioning) at the same time.
+    rationale: "A bucket missing both controls simultaneously is a materially worse finding than either alone and is worth flagging as a compounded risk."
+    condition:
+      and:
+        - field: encrypted
+          operator: equals
+          value: false
+        - field: versioning_enabled
+          operator: equals
+          value: false
+    evidence_template: "Bucket {resource_id} has neither default encryption nor versioning enabled."
+    tags: [s3, encryption, data-protection, composite]
+    remediation:
+      summary: "Enable both default encryption and versioning on the bucket."
+      why_it_matters: "This bucket currently has no AWS-native protection against unauthorized read or destructive overwrite/delete."
+      how_to_fix: "Enable default server-side encryption and versioning (see the two individual rules for this bucket for exact commands)."

@@ -1,0 +1,9 @@
+# Never ship the build context's local artefacts into the image: they
+# bloat it, invalidate the layer cache on every change, and a stale
+# dist/ could silently override the freshly built one.
+node_modules
+dist
+.env
+.env.*
+!.env.example
+*.log

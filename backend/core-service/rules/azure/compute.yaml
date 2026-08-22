@@ -1,0 +1,164 @@
+# Azure Virtual Machine rules.
+#
+# The last rule is the Azure counterpart of
+# `ec2-instance-attached-to-open-security-group`, and it uses the SAME
+# `relationship` DSL node against the SAME ATTACHED_TO relationship
+# type — the clearest demonstration that the cross-resource machinery
+# built for AWS required no Azure-specific extension.
+#
+# CIS AZURE EDITION NOTE (compliance mapping audit, batch 3)
+# ---------------------------------------------------------
+# Every `cis_azure` mapping in this catalog was recorded WITHOUT a
+# benchmark edition. That is not a cosmetic gap: CIS Microsoft Azure
+# Foundations renumbers sections between editions, so a bare "3.7" or
+# "6.1" does not identify a recommendation — it identifies a position in
+# an edition nobody wrote down.
+#
+# So `cis_azure` mappings stay UNRESOLVED, and this batch did not
+# upgrade any of them. The AWS mappings could be verified because each
+# was checked against a specific recommendation in a specific edition
+# (v1.5.0) and pinned there; the Azure ones cannot be, because the
+# starting edition is unknown and guessing it would be inventing the
+# reference this project refuses to invent.
+#
+# The ISO 27001, NIST CSF, NIST SP 800-53 and SOC 2 mappings in this
+# file ARE verified: those references were checked against the control
+# objective and the configuration each rule reads, independently of any
+# CIS numbering.
+#
+# Blocked on: the published CIS Microsoft Azure Foundations Benchmark
+# text, plus a decision on which edition this catalog targets. See
+# docs/reports/compliance-mapping-audit.md §2c.
+
+rules:
+  - id: azure-vm-public-ip-assigned
+    applies_to_resource_type: azure_virtual_machine
+    framework: iso_27001
+    control_id: A.8.20
+    domain: network
+    severity: medium
+    confidence: high
+    service: compute
+    version: "1.0.0"
+    title: "Virtual machine has a public IP address"
+    description: "The VM has a public IP associated with one of its network interfaces."
+    rationale: "A public IP puts the VM directly on the internet; combined with a permissive NSG this is a direct exposure path, and this rule flags the precondition."
+    condition:
+      field: public_ip_address
+      operator: is_not_null
+    evidence_template: "Virtual machine {name} has public IP {public_ip_address} assigned."
+    tags: [compute, exposure, network]
+    remediation:
+      summary: "Remove the public IP unless internet-facing access is genuinely required."
+      why_it_matters: "This VM is directly reachable from the internet at its public IP, subject only to its NSG rules."
+      how_to_fix: "Place the VM in a private subnet behind a load balancer, NAT gateway, or Azure Bastion instead of assigning a public IP."
+
+  - id: azure-vm-no-managed-identity
+    applies_to_resource_type: azure_virtual_machine
+    framework: iso_27001
+    control_id: A.5.15
+    domain: iam
+    severity: low
+    confidence: medium
+    service: compute
+    version: "1.0.0"
+    title: "Virtual machine has no system-assigned managed identity"
+    description: "No system-assigned managed identity is enabled on the VM."
+    rationale: >
+      Without a managed identity, workloads on this VM cannot obtain
+      short-lived, automatically-rotated tokens and typically fall back
+      to long-lived secrets stored on disk or in configuration — a
+      materially worse credential-management posture. The direct
+      counterpart of `ec2-instance-no-iam-instance-profile`.
+    condition:
+      field: system_assigned_identity_enabled
+      operator: equals
+      value: false
+    evidence_template: "Virtual machine {name} has no system-assigned managed identity."
+    tags: [compute, iam, credentials]
+    remediation:
+      summary: "Enable a system-assigned managed identity scoped to what this VM's workload actually needs."
+      why_it_matters: "Any Azure API access from this VM likely relies on long-lived static secrets instead of automatically-rotated tokens."
+      how_to_fix: "Enable a system-assigned managed identity and grant it least-privilege RBAC roles."
+      automation_example: "az vm identity assign --name <vm> --resource-group <rg>"
+
+  - id: azure-vm-attached-to-open-network-security-group
+    applies_to_resource_type: azure_virtual_machine
+    framework: iso_27001
+    control_id: A.8.20
+    domain: network
+    severity: high
+    confidence: medium
+    service: compute
+    version: "1.0.0"
+    title: "Virtual machine is attached to a network security group with unrestricted internet ingress"
+    description: >
+      Cross-resource check using the ATTACHED_TO graph relationship
+      (azure_virtual_machine -> azure_network_security_group, resolved
+      by the collector through the VM's NICs and their subnets): true
+      if any attached NSG has at least one inbound Allow rule from a
+      wildcard/Internet source.
+    rationale: "The VM-level view of exposure — a hardened-looking VM can still be directly reachable from the internet if any one of its effective NSGs is permissive."
+    condition:
+      relationship: attached_to
+      direction: outgoing
+      target_type: azure_network_security_group
+      where:
+        field: has_unrestricted_ingress
+        operator: equals
+        value: true
+    evidence_template: "Virtual machine {name} is attached to at least one network security group with unrestricted internet ingress."
+    tags: [compute, network, exposure, relationship, composite]
+    framework_mappings:
+      # No cis_azure mapping: the benchmark's NSG recommendations are
+      # written against the NSG resource, and this rule evaluates the VM.
+      # The NSG-side rules (azure-nsg-*-open-to-internet) carry the CIS
+      # references, such as they are — see the CIS AZURE EDITION NOTE at
+      # the top of this file for why they remain unresolved. Inventing a
+      # VM-scoped CIS number to fill the column would be fabrication.
+      - framework: iso_27001
+        control: "A.8.20"
+        version: "2022"
+        status: verified
+        provenance: >-
+          ISO/IEC 27001:2022, Annex A, Control A.8.20 (Networks security)
+          — mapping technically reviewed. This is the graph-aware form of
+          the same control the NSG rules assess: it answers whether THIS
+          virtual machine is reachable, by traversing ATTACHED_TO to its
+          effective network security groups, rather than whether some NSG
+          somewhere is permissive. A.8.20's object is the protection of
+          information in systems, which is a property of the reachable
+          host and not of the rule list alone. This restates the rule's
+          own primary control, which the catalog merges.
+      - framework: nist_csf
+        control: "PR.IR-01"
+        version: "2.0"
+        status: verified
+        provenance: >-
+          NIST Cybersecurity Framework 2.0, Subcategory PR.IR-01 (Networks
+          and environments are protected from unauthorized access and
+          usage) — mapping technically reviewed. A VM whose effective NSG
+          set includes an unrestricted inbound Allow rule is in an
+          environment that is not protected from unauthorized access.
+      - framework: nist_800_53
+        control: "SC-7"
+        version: "Rev. 5"
+        status: verified
+        provenance: >-
+          NIST SP 800-53 Rev. 5, Control SC-7 (Boundary Protection) —
+          mapping technically reviewed. SC-7 is about the boundary a
+          system sits behind, which is exactly what this rule resolves per
+          host rather than per rule list.
+      - framework: soc_2
+        control: "CC6.6"
+        version: "2017"
+        status: verified
+        provenance: >-
+          AICPA Trust Services Criteria (2017, with 2022 points of focus),
+          Criterion CC6.6 — mapping technically reviewed. CC6.6 addresses
+          threats from sources outside the system boundaries; this rule
+          identifies the hosts actually exposed to them.
+    remediation:
+      summary: "Fix the unrestricted inbound rule on the attached network security group."
+      why_it_matters: "This VM is reachable from the internet through at least one of its effective network security groups."
+      how_to_fix: "Locate the referenced NSG's own finding (azure-nsg-ssh-open-to-internet and similar) and restrict its inbound rule."

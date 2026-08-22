@@ -1,0 +1,286 @@
+# Azure Key Vault rules.
+#
+# The Azure counterpart of rules/aws/kms.yaml. Soft delete and purge
+# protection are the analogue of the KMS `PendingDeletion` concern:
+# they are what makes a deleted vault (and every key, secret, and
+# certificate in it) recoverable rather than irreversibly gone.
+rules:
+  - id: azure-key-vault-soft-delete-disabled
+    applies_to_resource_type: azure_key_vault
+    framework: iso_27001
+    control_id: A.8.13
+    domain: encryption
+    severity: high
+    confidence: high
+    service: keyvault
+    version: "1.0.0"
+    title: "Key Vault soft delete is disabled"
+    description: "`enableSoftDelete` is disabled, so a deleted vault and its contents are immediately and permanently unrecoverable."
+    rationale: "Deleting a vault without soft delete destroys every key in it; any data encrypted under those keys becomes permanently unreadable. This is one of the few genuinely irreversible Azure operations."
+    condition:
+      field: soft_delete_enabled
+      operator: equals
+      value: false
+    evidence_template: "Key Vault {name} does not have soft delete enabled."
+    tags: [keyvault, encryption, availability]
+    framework_mappings:
+      - framework: cis_azure
+        control: "8.4"
+        status: unresolved
+        rationale: >-
+          Recorded without a benchmark edition, and CIS Microsoft Azure
+          Foundations renumbers sections between editions, so "8.4" does
+          not by itself identify a recommendation. Left unresolved until a
+          maintainer pins the edition against the published text and
+          records provenance. See the CIS AZURE EDITION NOTE at the top of
+          this file.
+      - framework: iso_27001
+        control: "A.8.13"
+        version: "2022"
+        status: verified
+        provenance: >-
+          ISO/IEC 27001:2022, Annex A, Control A.8.13 (Information backup)
+          — mapping technically reviewed against the control objective and
+          the configuration evaluated by this rule. A.8.13 requires backup
+          copies of information, software and systems to be maintained
+          and, critically, that they remain available for restoration.
+          Without soft delete a deleted vault and every key in it are
+          destroyed immediately, so no restorable copy exists even in
+          principle — and data encrypted under those keys is unreadable
+          regardless of what backups exist elsewhere. This restates the
+          rule's own primary control, which the catalog merges.
+      - framework: nist_csf
+        control: "PR.DS-11"
+        version: "2.0"
+        status: proposed
+        rationale: >-
+          PR.DS-11 (Backups of data are created, protected, maintained,
+          and tested) is close but not exact: soft delete is a retention
+          and recovery WINDOW, not a backup. A vault with soft delete on
+          and no backup strategy still satisfies neither "created" nor
+          "tested". Recorded as proposed rather than verified because the
+          rule evidences one property of the outcome and a reviewer with
+          the CSF informative references should decide whether that is
+          enough. Deliberately not upgraded by analogy with the ISO
+          mapping above, which reads on availability for restoration
+          rather than on backup creation.
+      # No nist_800_53 or soc_2 mapping. Both frameworks address this area
+      # at the level of system backup and recovery (CP-9, CP-10, A1.2),
+      # which is a different object from an object-level recovery window
+      # inside one service. Adding one to fill the column would be the
+      # kind of loose mapping that makes a coverage number
+      # indefensible — the honest state is that this rule maps to two
+      # frameworks, not five.
+    remediation:
+      summary: "Enable soft delete on the vault."
+      why_it_matters: "An accidental or malicious deletion of this vault would permanently destroy every key, secret, and certificate in it."
+      how_to_fix: "Enable soft delete (it is enabled by default on vaults created recently and cannot be disabled once on)."
+      automation_example: "az keyvault update --name <vault> --resource-group <rg> --enable-soft-delete true"
+
+  - id: azure-key-vault-purge-protection-disabled
+    applies_to_resource_type: azure_key_vault
+    framework: iso_27001
+    control_id: A.8.13
+    domain: encryption
+    severity: medium
+    confidence: high
+    service: keyvault
+    version: "1.0.0"
+    title: "Key Vault purge protection is disabled"
+    description: "`enablePurgeProtection` is disabled, so a soft-deleted vault can still be purged before its retention period elapses."
+    rationale: "Soft delete alone can be defeated by an attacker (or a mistake) that purges the soft-deleted vault immediately; purge protection is what makes the retention window actually binding."
+    condition:
+      field: purge_protection_enabled
+      operator: equals
+      value: false
+    evidence_template: "Key Vault {name} does not have purge protection enabled."
+    tags: [keyvault, encryption, availability]
+    framework_mappings:
+      - framework: cis_azure
+        control: "8.5"
+        status: unresolved
+        rationale: >-
+          Recorded without a benchmark edition, and CIS Microsoft Azure
+          Foundations renumbers sections between editions, so "8.5" does
+          not by itself identify a recommendation. Left unresolved until a
+          maintainer pins the edition against the published text and
+          records provenance. See the CIS AZURE EDITION NOTE at the top of
+          this file.
+      - framework: iso_27001
+        control: "A.8.13"
+        version: "2022"
+        status: verified
+        provenance: >-
+          ISO/IEC 27001:2022, Annex A, Control A.8.13 (Information backup)
+          — mapping technically reviewed. Where the soft-delete rule reads
+          on whether a recoverable copy exists, this one reads on whether
+          it is PROTECTED: A.8.13 requires backup copies to be protected,
+          and without purge protection a principal with delete rights can
+          purge the soft-deleted vault inside its retention window,
+          defeating the recovery it was supposed to guarantee. This
+          restates the rule's own primary control, which the catalog
+          merges.
+      - framework: nist_csf
+        control: "PR.DS-11"
+        version: "2.0"
+        status: proposed
+        rationale: >-
+          PR.DS-11 names backups being "protected", which is exactly what
+          purge protection does — but to a recovery window rather than to
+          a backup, so the same caveat as the soft-delete rule applies and
+          the same status is recorded. Kept consistent between the two
+          rules on purpose: giving the pair different statuses would imply
+          a distinction that was not actually established.
+    remediation:
+      summary: "Enable purge protection on the vault."
+      why_it_matters: "A soft-deleted copy of this vault could be permanently purged before its retention period expires, defeating soft delete."
+      how_to_fix: "Enable purge protection. Note this is irreversible by design — the vault cannot be force-deleted afterwards."
+      automation_example: "az keyvault update --name <vault> --resource-group <rg> --enable-purge-protection true"
+
+  - id: azure-key-vault-rbac-authorization-disabled
+    applies_to_resource_type: azure_key_vault
+    framework: iso_27001
+    control_id: A.5.15
+    domain: iam
+    severity: low
+    confidence: medium
+    service: keyvault
+    version: "1.0.0"
+    title: "Key Vault uses legacy access policies rather than RBAC"
+    description: "`enableRbacAuthorization` is disabled, so access is governed by per-vault access policies instead of Azure RBAC."
+    rationale: >
+      Kept LOW/MEDIUM deliberately: access policies are a supported,
+      functional model, not a vulnerability. RBAC is preferred because
+      it is centrally auditable, supports Privileged Identity
+      Management, and uses the same role model as the rest of Azure.
+    condition:
+      field: rbac_authorization_enabled
+      operator: equals
+      value: false
+    evidence_template: "Key Vault {name} uses legacy access policies rather than Azure RBAC."
+    tags: [keyvault, iam, hygiene]
+    framework_mappings:
+      - framework: iso_27001
+        control: "A.5.15"
+        version: "2022"
+        status: verified
+        provenance: >-
+          ISO/IEC 27001:2022, Annex A, Control A.5.15 (Access control) —
+          mapping technically reviewed against the control objective and
+          the configuration evaluated by this rule. A.5.15 requires rules
+          to control physical and logical access to be established and
+          implemented BASED ON BUSINESS AND INFORMATION SECURITY
+          REQUIREMENTS. Note what is and is not claimed: legacy access
+          policies are a functional access control mechanism, so this is
+          not a finding that access is uncontrolled. It is a finding that
+          the control is administered outside the organization-wide role
+          model, which is what makes the required review and enforcement
+          harder to demonstrate. The rule is severity `low` for the same
+          reason. This restates the rule's own primary control, which the
+          catalog merges.
+      # No nist_csf, nist_800_53 or soc_2 mapping, and this one is worth
+      # stating. Those frameworks require access to be authorized,
+      # enforced and reviewed — and legacy access policies DO authorize
+      # and enforce. A vault using them is not non-compliant with
+      # PR.AA-05, AC-3 or CC6.3; it is administered through a second
+      # mechanism. Mapping this rule to them would produce findings that
+      # read as control failures when the control is met, which is the
+      # "true risk stated in a false sentence" failure mode. The ISO
+      # mapping survives because A.5.15 speaks to how access rules are
+      # established and reviewed, not only to whether access is enforced.
+    remediation:
+      summary: "Migrate the vault to Azure RBAC authorization."
+      why_it_matters: "Access to this vault is governed outside the central RBAC model, making organization-wide access review harder."
+      how_to_fix: "Assign equivalent RBAC roles, verify access, then enable RBAC authorization on the vault."
+
+  - id: azure-key-vault-public-network-access-enabled
+    applies_to_resource_type: azure_key_vault
+    framework: iso_27001
+    control_id: A.8.20
+    domain: network
+    severity: high
+    confidence: high
+    service: keyvault
+    version: "1.0.0"
+    title: "Key Vault is reachable from public networks"
+    description: "`publicNetworkAccess` is enabled on the vault."
+    rationale: "A vault reachable from the public internet is protected only by credential secrecy; private endpoints plus a default-deny firewall remove that entire attack surface."
+    condition:
+      field: public_network_access_enabled
+      operator: equals
+      value: true
+    evidence_template: "Key Vault {name} is reachable from public networks."
+    tags: [keyvault, network, exposure]
+    framework_mappings:
+      - framework: iso_27001
+        control: "A.8.20"
+        version: "2022"
+        status: verified
+        provenance: >-
+          ISO/IEC 27001:2022, Annex A, Control A.8.20 (Networks security)
+          — mapping technically reviewed against the control objective and
+          the configuration evaluated by this rule. A.8.20 requires
+          networks to be secured, managed and controlled to protect the
+          information in systems. A secrets store whose endpoints answer
+          from the public internet is protected by credential secrecy
+          alone, with no network control in front of it. This restates the
+          rule's own primary control, which the catalog merges.
+      - framework: nist_csf
+        control: "PR.IR-01"
+        version: "2.0"
+        status: verified
+        provenance: >-
+          NIST Cybersecurity Framework 2.0, Subcategory PR.IR-01 (Networks
+          and environments are protected from unauthorized access and
+          usage) — mapping technically reviewed. `publicNetworkAccess`
+          enabled means the vault sits in no protected network
+          environment, which is the outcome PR.IR-01 names, unmet.
+      - framework: nist_800_53
+        control: "SC-7"
+        version: "Rev. 5"
+        status: verified
+        provenance: >-
+          NIST SP 800-53 Rev. 5, Control SC-7 (Boundary Protection) —
+          mapping technically reviewed. SC-7 requires external connections
+          to be made only through managed interfaces; a public vault
+          endpoint is a direct external interface with no boundary in
+          front of it.
+      - framework: soc_2
+        control: "CC6.6"
+        version: "2017"
+        status: verified
+        provenance: >-
+          AICPA Trust Services Criteria (2017, with 2022 points of focus),
+          Criterion CC6.6 — mapping technically reviewed. CC6.6 addresses
+          logical access security measures against threats from sources
+          outside the system boundaries. A publicly reachable secrets
+          store is exposed to precisely those sources.
+    remediation:
+      summary: "Disable public network access and use a private endpoint."
+      why_it_matters: "This vault's management and data endpoints are currently reachable from the public internet."
+      how_to_fix: "Create a private endpoint for the vault, verify connectivity, then disable public network access."
+      automation_example: "az keyvault update --name <vault> --resource-group <rg> --public-network-access Disabled"
+
+  - id: azure-key-vault-network-default-allow
+    applies_to_resource_type: azure_key_vault
+    framework: iso_27001
+    control_id: A.8.20
+    domain: network
+    severity: medium
+    confidence: high
+    service: keyvault
+    version: "1.0.0"
+    title: "Key Vault firewall allows all networks by default"
+    description: "The vault's network ACLs have `defaultAction: Allow`."
+    rationale: "A default-allow firewall on a secrets store means any network can reach it; default-deny with explicit allowances is the defensible posture."
+    condition:
+      field: network_default_action
+      operator: equals
+      value: Allow
+    evidence_template: "Key Vault {name} has a default-allow network rule set."
+    tags: [keyvault, network, exposure]
+    remediation:
+      summary: "Set the vault firewall's default action to Deny."
+      why_it_matters: "This vault currently accepts connections from any network."
+      how_to_fix: "Set the default action to Deny and add explicit virtual-network or IP allowances for legitimate clients."
+      automation_example: "az keyvault network-rule update --name <vault> --resource-group <rg> --default-action Deny"

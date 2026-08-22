@@ -1,0 +1,312 @@
+# Azure Network Security Group rules.
+#
+# Mirrors rules/aws/security_group.yaml's structure exactly, including
+# the same division of labour: `unrestricted_ingress_ports` is a
+# factual list produced by the normalizer
+# (infrastructure/cloud/azure/normalizers/network.py), and THIS file is
+# where "which ports are sensitive" is decided.
+#
+# Azure-specific note: only inbound Allow rules from a wildcard/
+# Internet source count as unrestricted (Deny rules and outbound rules
+# are excluded by the normalizer), and port RANGES set
+# `has_unrestricted_ingress` without being expanded into individual
+# ports — the same documented single-port-only limitation the AWS
+# normalizer carries.
+#
+# CIS AZURE EDITION NOTE (compliance mapping audit, batch 3)
+# ---------------------------------------------------------
+# Every `cis_azure` mapping in this catalog was recorded WITHOUT a
+# benchmark edition. That is not a cosmetic gap: CIS Microsoft Azure
+# Foundations renumbers sections between editions, so a bare "3.7" or
+# "6.1" does not identify a recommendation — it identifies a position in
+# an edition nobody wrote down.
+#
+# So `cis_azure` mappings stay UNRESOLVED, and this batch did not
+# upgrade any of them. The AWS mappings could be verified because each
+# was checked against a specific recommendation in a specific edition
+# (v1.5.0) and pinned there; the Azure ones cannot be, because the
+# starting edition is unknown and guessing it would be inventing the
+# reference this project refuses to invent.
+#
+# The ISO 27001, NIST CSF, NIST SP 800-53 and SOC 2 mappings in this
+# file ARE verified: those references were checked against the control
+# objective and the configuration each rule reads, independently of any
+# CIS numbering.
+#
+# Blocked on: the published CIS Microsoft Azure Foundations Benchmark
+# text, plus a decision on which edition this catalog targets. See
+# docs/reports/compliance-mapping-audit.md §2c.
+
+rules:
+  - id: azure-nsg-ssh-open-to-internet
+    applies_to_resource_type: azure_network_security_group
+    framework: iso_27001
+    control_id: A.8.20
+    domain: network
+    severity: critical
+    confidence: high
+    service: network
+    version: "1.0.0"
+    title: "Network security group allows SSH (22) from the internet"
+    description: "An inbound Allow rule permits TCP/22 from a wildcard or Internet source."
+    rationale: "SSH exposed to the internet is a top initial-access vector for opportunistic scanning and brute-force attacks."
+    condition:
+      field: unrestricted_ingress_ports
+      operator: contains
+      value: 22
+    evidence_template: "Network security group {name} allows unrestricted ingress on port 22 (open ports: {unrestricted_ingress_ports})."
+    tags: [network, exposure, ssh]
+    framework_mappings:
+      - framework: cis_azure
+        control: "6.1"
+        status: unresolved
+        rationale: >-
+          Recorded without a benchmark edition, and CIS Microsoft Azure
+          Foundations renumbers sections between editions, so "6.1" does
+          not by itself identify a recommendation. Left unresolved until
+          a maintainer pins the edition against the published text and
+          records provenance. See the CIS AZURE EDITION NOTE at the top
+          of this file.
+      - framework: iso_27001
+        control: "A.8.20"
+        version: "2022"
+        status: verified
+        provenance: >-
+          ISO/IEC 27001:2022, Annex A, Control A.8.20 (Networks security)
+          — mapping technically reviewed against the control objective and
+          the configuration evaluated by this rule. A.8.20 requires
+          networks to be secured, managed and controlled to protect the
+          information in systems. An inbound Allow rule for SSH
+          (port 22) from an Internet or wildcard source is the absence
+          of that control on the administrative path itself. This restates
+          the rule's own primary control, which the catalog merges.
+      - framework: nist_csf
+        control: "PR.IR-01"
+        version: "2.0"
+        status: verified
+        provenance: >-
+          NIST Cybersecurity Framework 2.0, Subcategory PR.IR-01 (Networks
+          and environments are protected from unauthorized access and
+          usage) — mapping technically reviewed. SSH exposed to
+          the whole internet leaves the network boundary this outcome
+          depends on unenforced for the highest-value port on the host.
+      - framework: nist_800_53
+        control: "SC-7"
+        version: "Rev. 5"
+        status: verified
+        provenance: >-
+          NIST SP 800-53 Rev. 5, Control SC-7 (Boundary Protection) —
+          mapping technically reviewed. SC-7 requires communications at
+          external boundaries to be monitored and controlled and external
+          connections to be made only through managed interfaces. A
+          wildcard-source Allow rule on port 22 is neither.
+      - framework: soc_2
+        control: "CC6.6"
+        version: "2017"
+        status: verified
+        provenance: >-
+          AICPA Trust Services Criteria (2017, with 2022 points of focus),
+          Criterion CC6.6 — mapping technically reviewed. CC6.6 addresses
+          logical access security measures against threats from sources
+          outside the system boundaries; this rule identifies an
+          administrative service reachable from exactly those sources.
+    remediation:
+      summary: "Restrict SSH ingress to known administrative sources, or use Azure Bastion."
+      why_it_matters: "Any host on the internet can currently attempt to connect to SSH on VMs protected by this NSG."
+      how_to_fix: "Replace the wildcard/Internet source with a specific address prefix, or front administrative access with Azure Bastion and remove the rule."
+
+  - id: azure-nsg-rdp-open-to-internet
+    applies_to_resource_type: azure_network_security_group
+    framework: iso_27001
+    control_id: A.8.20
+    domain: network
+    severity: critical
+    confidence: high
+    service: network
+    version: "1.0.0"
+    title: "Network security group allows RDP (3389) from the internet"
+    description: "An inbound Allow rule permits TCP/3389 from a wildcard or Internet source."
+    rationale: "RDP exposed to the internet is a top ransomware initial-access vector, and Windows VMs are the Azure default for many workloads."
+    condition:
+      field: unrestricted_ingress_ports
+      operator: contains
+      value: 3389
+    evidence_template: "Network security group {name} allows unrestricted ingress on port 3389 (open ports: {unrestricted_ingress_ports})."
+    tags: [network, exposure, rdp]
+    framework_mappings:
+      - framework: cis_azure
+        control: "6.2"
+        status: unresolved
+        rationale: >-
+          Recorded without a benchmark edition, and CIS Microsoft Azure
+          Foundations renumbers sections between editions, so "6.2" does
+          not by itself identify a recommendation. Left unresolved until
+          a maintainer pins the edition against the published text and
+          records provenance. See the CIS AZURE EDITION NOTE at the top
+          of this file.
+      - framework: iso_27001
+        control: "A.8.20"
+        version: "2022"
+        status: verified
+        provenance: >-
+          ISO/IEC 27001:2022, Annex A, Control A.8.20 (Networks security)
+          — mapping technically reviewed against the control objective and
+          the configuration evaluated by this rule. A.8.20 requires
+          networks to be secured, managed and controlled to protect the
+          information in systems. An inbound Allow rule for RDP
+          (port 3389) from an Internet or wildcard source is the absence
+          of that control on the administrative path itself. This restates
+          the rule's own primary control, which the catalog merges.
+      - framework: nist_csf
+        control: "PR.IR-01"
+        version: "2.0"
+        status: verified
+        provenance: >-
+          NIST Cybersecurity Framework 2.0, Subcategory PR.IR-01 (Networks
+          and environments are protected from unauthorized access and
+          usage) — mapping technically reviewed. RDP exposed to
+          the whole internet leaves the network boundary this outcome
+          depends on unenforced for the highest-value port on the host.
+      - framework: nist_800_53
+        control: "SC-7"
+        version: "Rev. 5"
+        status: verified
+        provenance: >-
+          NIST SP 800-53 Rev. 5, Control SC-7 (Boundary Protection) —
+          mapping technically reviewed. SC-7 requires communications at
+          external boundaries to be monitored and controlled and external
+          connections to be made only through managed interfaces. A
+          wildcard-source Allow rule on port 3389 is neither.
+      - framework: soc_2
+        control: "CC6.6"
+        version: "2017"
+        status: verified
+        provenance: >-
+          AICPA Trust Services Criteria (2017, with 2022 points of focus),
+          Criterion CC6.6 — mapping technically reviewed. CC6.6 addresses
+          logical access security measures against threats from sources
+          outside the system boundaries; this rule identifies an
+          administrative service reachable from exactly those sources.
+    remediation:
+      summary: "Restrict RDP ingress to known administrative sources, or use Azure Bastion."
+      why_it_matters: "Any host on the internet can currently attempt to connect to RDP on VMs protected by this NSG."
+      how_to_fix: "Replace the wildcard/Internet source with a specific address prefix, or front administrative access with Azure Bastion and remove the rule."
+
+  - id: azure-nsg-sql-open-to-internet
+    applies_to_resource_type: azure_network_security_group
+    framework: iso_27001
+    control_id: A.8.20
+    domain: network
+    severity: critical
+    confidence: high
+    service: network
+    version: "1.0.0"
+    title: "Network security group allows SQL Server (1433) from the internet"
+    description: "An inbound Allow rule permits TCP/1433 from a wildcard or Internet source."
+    rationale: "A database port open to the internet exposes the data tier directly, bypassing every application-layer access control."
+    condition:
+      field: unrestricted_ingress_ports
+      operator: contains
+      value: 1433
+    evidence_template: "Network security group {name} allows unrestricted ingress on port 1433 (open ports: {unrestricted_ingress_ports})."
+    tags: [network, exposure, database]
+    remediation:
+      summary: "Restrict database ingress to the application tier only."
+      why_it_matters: "Any host on the internet can currently attempt to connect directly to a SQL Server endpoint protected by this NSG."
+      how_to_fix: "Replace the wildcard/Internet source with an application-subnet address prefix or an application security group."
+
+  - id: azure-nsg-mysql-open-to-internet
+    applies_to_resource_type: azure_network_security_group
+    framework: iso_27001
+    control_id: A.8.20
+    domain: network
+    severity: critical
+    confidence: high
+    service: network
+    version: "1.0.0"
+    title: "Network security group allows MySQL (3306) from the internet"
+    description: "An inbound Allow rule permits TCP/3306 from a wildcard or Internet source."
+    rationale: "A database port open to the internet exposes the data tier directly, bypassing every application-layer access control."
+    condition:
+      field: unrestricted_ingress_ports
+      operator: contains
+      value: 3306
+    evidence_template: "Network security group {name} allows unrestricted ingress on port 3306 (open ports: {unrestricted_ingress_ports})."
+    tags: [network, exposure, database]
+    remediation:
+      summary: "Restrict database ingress to the application tier only."
+      why_it_matters: "Any host on the internet can currently attempt to connect directly to a MySQL endpoint protected by this NSG."
+      how_to_fix: "Replace the wildcard/Internet source with an application-subnet address prefix or an application security group."
+
+  - id: azure-nsg-postgres-open-to-internet
+    applies_to_resource_type: azure_network_security_group
+    framework: iso_27001
+    control_id: A.8.20
+    domain: network
+    severity: critical
+    confidence: high
+    service: network
+    version: "1.0.0"
+    title: "Network security group allows PostgreSQL (5432) from the internet"
+    description: "An inbound Allow rule permits TCP/5432 from a wildcard or Internet source."
+    rationale: "A database port open to the internet exposes the data tier directly, bypassing every application-layer access control."
+    condition:
+      field: unrestricted_ingress_ports
+      operator: contains
+      value: 5432
+    evidence_template: "Network security group {name} allows unrestricted ingress on port 5432 (open ports: {unrestricted_ingress_ports})."
+    tags: [network, exposure, database]
+    remediation:
+      summary: "Restrict database ingress to the application tier only."
+      why_it_matters: "Any host on the internet can currently attempt to connect directly to a PostgreSQL endpoint protected by this NSG."
+      how_to_fix: "Replace the wildcard/Internet source with an application-subnet address prefix or an application security group."
+
+  - id: azure-nsg-winrm-open-to-internet
+    applies_to_resource_type: azure_network_security_group
+    framework: iso_27001
+    control_id: A.8.20
+    domain: network
+    severity: high
+    confidence: high
+    service: network
+    version: "1.0.0"
+    title: "Network security group allows WinRM (5985) from the internet"
+    description: "An inbound Allow rule permits TCP/5985 (WinRM over HTTP) from a wildcard or Internet source."
+    rationale: "WinRM over HTTP is an unencrypted remote-management channel; internet exposure makes it both interceptable and directly attackable."
+    condition:
+      field: unrestricted_ingress_ports
+      operator: contains
+      value: 5985
+    evidence_template: "Network security group {name} allows unrestricted ingress on port 5985 (open ports: {unrestricted_ingress_ports})."
+    tags: [network, exposure, winrm]
+    remediation:
+      summary: "Remove internet-facing WinRM ingress; use Azure Bastion or WinRM over HTTPS from a restricted source."
+      why_it_matters: "An unencrypted Windows remote-management port is currently reachable from the entire internet."
+      how_to_fix: "Restrict the source address prefix, and prefer WinRM over HTTPS (5986) or Azure Bastion."
+
+  - id: azure-nsg-unrestricted-ingress-any-port
+    applies_to_resource_type: azure_network_security_group
+    framework: iso_27001
+    control_id: A.8.20
+    domain: network
+    severity: high
+    confidence: medium
+    service: network
+    version: "1.0.0"
+    title: "Network security group has at least one inbound rule open to the internet"
+    description: >
+      Composite catch-all: true whenever any inbound Allow rule permits
+      a wildcard/Internet source, regardless of port — including the
+      port-range and "any port" rules the named-port rules above cannot
+      see.
+    rationale: "A wide port range or 'any port' rule opened to the internet is at least as risky as any single sensitive port, but isn't caught by the single-port rules above."
+    condition:
+      field: has_unrestricted_ingress
+      operator: equals
+      value: true
+    evidence_template: "Network security group {name} has at least one inbound rule open to the internet ({security_rule_count} rule(s) total)."
+    tags: [network, exposure, composite]
+    remediation:
+      summary: "Review every inbound rule on this NSG and restrict any wildcard/Internet source."
+      why_it_matters: "At least one rule on this NSG accepts traffic from anywhere on the internet."
+      how_to_fix: "Replace wildcard/Internet sources with specific address prefixes, virtual networks, or application security groups."

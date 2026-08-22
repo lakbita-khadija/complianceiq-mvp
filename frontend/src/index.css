@@ -1,0 +1,198 @@
+@import "tailwindcss";
+
+/* Restrained float used by the login page's decorative resource cards
+   (`components/auth/LoginMarketingPanel.tsx`), applied only via
+   `motion-safe:` there — on top of the blanket `prefers-reduced-motion`
+   rule below, belt and suspenders. Small amplitude on purpose: this is
+   "restrained animation," not a bounce. */
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+/*
+ * ComplianceIQ design tokens (Tailwind v4 CSS-based theme).
+ *
+ * Every `--color-*` / `--radius-*` / `--shadow-*` / `--font-*` variable
+ * below is picked up automatically by Tailwind v4 and turned into
+ * utilities (`--color-primary` -> `bg-primary`, `text-primary`,
+ * `border-primary`, ...). Components should reach for these utilities
+ * rather than raw hex values — that is what keeps the palette centralized
+ * and one edit here consistent everywhere.
+ *
+ * Enterprise CSPM light theme: navy + blue + cyan. No purple/violet/
+ * indigo, no dark mode, no neon. See the approved palette this maps to
+ * one-for-one.
+ */
+@theme {
+  /* Surfaces */
+  --color-background: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-secondary: #f1f5f9;
+  --color-border: #e2e8f0;
+
+  /* Brand */
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-cyan: #0891b2;
+  --color-cyan-soft: #ecfeff;
+
+  /* Text */
+  --color-text: #0f172a;
+  --color-text-secondary: #475569;
+  --color-muted: #94a3b8;
+
+  /* Status */
+  --color-success: #059669;
+  --color-warning: #d97706;
+  --color-critical: #dc2626;
+
+  /* Typography */
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Radius — a small, consistent scale rather than one-off values */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+
+  /* Shadows — restrained, enterprise-appropriate (no heavy glassmorphism) */
+  --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.05);
+  --shadow-md: 0 4px 12px -2px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.04);
+  --shadow-lg: 0 12px 32px -8px rgb(15 23 42 / 0.12), 0 4px 8px -4px rgb(15 23 42 / 0.04);
+
+  /* Transitions — short and restrained, per the approved motion language */
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Extra breakpoint for large desktop layouts (1440px design target).
+     sm/md/lg/xl already cover 640/768/1024/1280. */
+  --breakpoint-3xl: 90rem; /* 1440px */
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* A visible, consistent focus ring everywhere, mouse-click focus
+     excluded via :focus-visible so it never appears on a mouse click —
+     only for keyboard and other non-pointer navigation. */
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  /* Respect the OS-level "reduce motion" preference: the approved
+     direction calls for "restrained animations" already, but a user who
+     has asked for less motion gets effectively none. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/*
+ * Typography hierarchy. Centralized here (rather than repeated Tailwind
+ * class strings on every heading) so "what does a page title look like"
+ * has exactly one answer. Components still compose additional utilities
+ * (color, margin) alongside these.
+ */
+@layer components {
+  .text-display {
+    font-size: 2.25rem; /* 36px */
+    line-height: 2.5rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .text-page-title {
+    font-size: 1.5rem; /* 24px */
+    line-height: 2rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .text-section-title {
+    font-size: 1.125rem; /* 18px */
+    line-height: 1.75rem;
+    font-weight: 600;
+  }
+
+  .text-card-title {
+    font-size: 0.9375rem; /* 15px */
+    line-height: 1.375rem;
+    font-weight: 600;
+  }
+
+  .text-body {
+    font-size: 0.9375rem; /* 15px */
+    line-height: 1.5rem;
+    font-weight: 400;
+  }
+
+  .text-body-secondary {
+    font-size: 0.9375rem;
+    line-height: 1.5rem;
+    font-weight: 400;
+    color: var(--color-text-secondary);
+  }
+
+  .text-label {
+    font-size: 0.8125rem; /* 13px */
+    line-height: 1.25rem;
+    font-weight: 500;
+  }
+
+  .text-caption {
+    font-size: 0.75rem; /* 12px */
+    line-height: 1rem;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+  }
+
+  .text-metric {
+    font-size: 2rem; /* 32px */
+    line-height: 2.25rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Indeterminate progress, used by the running-scan panel. Deliberately
+   NOT a percentage: the scan API reports no completion figure, so the
+   bar conveys "running, completion unknown" and nothing more. */
+@keyframes indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}

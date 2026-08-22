@@ -1,0 +1,189 @@
+# KMS key rules (Phase 3B senior catalog).
+#
+# Grounded in blueprint §15: "rotation activée" (compliant) vs
+# "rotation désactivée" (non-compliant).
+#
+# `rotation_enabled` is `None` (not `False`) for AWS-managed keys
+# (infrastructure/cloud/aws/normalizers/kms.py), since the setting
+# doesn't apply to them. Verified behavior: the field is *present*
+# (just `None`), so the evaluator compares `None == False` -> NOT
+# equal -> NOT_MATCHED -> PASS, not INDETERMINATE (INDETERMINATE is
+# only for a field that's *absent*, per domain/rules/conditions.py).
+# This still isn't misleading: AWS-managed keys are rotated
+# automatically by AWS regardless of this setting, so "not flagged as
+# a violation" is the correct real-world outcome here, not a
+# false pass.
+rules:
+  - id: kms-key-rotation-disabled
+    applies_to_resource_type: kms_key
+    framework: iso_27001
+    control_id: A.8.24
+    domain: encryption
+    severity: medium
+    confidence: high
+    service: kms
+    version: "1.1.0"
+    title: "Customer-managed KMS key does not have automatic rotation enabled"
+    description: "GetKeyRotationStatus reports KeyRotationEnabled=false for a customer-managed key."
+    rationale: "Automatic annual rotation limits how long any single key material version remains in use, bounding the impact of an eventual key compromise without requiring manual re-encryption."
+    condition:
+      field: rotation_enabled
+      operator: equals
+      value: false
+    evidence_template: "KMS key {resource_id} does not have automatic key rotation enabled."
+    tags: [kms, encryption]
+    framework_mappings:
+      - framework: cis_aws
+        control: "3.8"
+        version: "1.5.0"
+        status: verified
+        provenance: >-
+          CIS AWS Foundations Benchmark v1.5.0, Section 3.8 (Ensure rotation
+          for customer created symmetric CMKs is enabled) — mapping
+          technically reviewed against the benchmark recommendation and the
+          configuration evaluated by this rule. The rule reads
+          `rotation_enabled` on the KMS key and reports the exact state the
+          recommendation requires to be enabled. Version pinned because CIS
+          renumbers sections between editions.
+      - framework: iso_27001
+        control: "A.8.24"
+        version: "2022"
+        status: verified
+        provenance: >-
+          ISO/IEC 27001:2022, Annex A, Control A.8.24 (Use of cryptography) —
+          mapping technically reviewed against the control objective and the
+          security behaviour evaluated by this rule. A.8.24 covers rules for
+          the effective use of cryptography INCLUDING key management through
+          the key lifecycle; rotation is a lifecycle property, so unlike the
+          public-access rules that share this primary control, here A.8.24 is
+          the correct fit. This restates the rule's own primary control,
+          which the catalog merges.
+      - framework: nist_csf
+        control: "PR.DS-01"
+        version: "2.0"
+        status: proposed
+        rationale: >-
+          PR.DS-01 (confidentiality, integrity and availability of data-at-
+          rest are protected) is the closest CSF 2.0 outcome, but the link is
+          one step removed: key rotation is cryptographic key hygiene that
+          SUPPORTS data-at-rest protection rather than being that protection.
+          CSF 2.0 has no subcategory dedicated to key lifecycle management.
+          Left proposed rather than verified — the relationship is plausible
+          and worth recording, and forcing it to verified would be exactly
+          the keyword-proximity mapping the audit standard forbids.
+    remediation:
+      summary: "Enable automatic key rotation."
+      why_it_matters: "The same underlying key material has been in continuous use with no rotation, widening the blast radius of an eventual key compromise."
+      how_to_fix: "Enable automatic annual rotation for the key."
+      automation_example: "aws kms enable-key-rotation --key-id <key-id>"
+
+  # PRIMARY CONTROL CORRECTED (traceability hardening, Cluster 1).
+  #   A.8.24 Use of cryptography -> A.8.3 Information access restriction
+  #
+  # This rule detects public reachability of stored information. It reads
+  # no cryptographic setting and its finding says nothing about whether
+  # anything is encrypted, so A.8.24 was simply the wrong control — one
+  # of nine public-access rules that inherited it as a catch-all (see
+  # docs/reports/compliance-mapping-audit.md 1.3, which identified the
+  # pattern and deliberately deferred the fix pending this correction).
+  #
+  # A.8.3 requires access to information to be restricted in accordance
+  # with the access control policy, which is exactly what is absent here.
+  #
+  # `version` is bumped so the change is traceable. Findings written
+  # before this carry the old rule_version AND the old control_id;
+  # findings after carry both new. Logical finding identity
+  # (tenant:account:resource:rule) is untouched, so this is the same
+  # finding re-cited rather than a new one.
+  - id: kms-key-policy-allows-public-access
+    applies_to_resource_type: kms_key
+    framework: iso_27001
+    control_id: A.8.3
+    domain: encryption
+    severity: critical
+    confidence: high
+    service: kms
+    version: "1.1.0"
+    title: "KMS key policy grants access to any principal"
+    description: >
+      The key policy contains an unconditional Allow statement with
+      principal "*" (see infrastructure/cloud/aws/policy_analysis.py).
+    rationale: "A KMS key with a wildcard-principal policy can be used to encrypt/decrypt/sign by anyone (or anyone with an AWS account, depending on the exact statement), which is almost never the intended access model for a customer-managed key."
+    condition:
+      field: key_policy_allows_public_access
+      operator: equals
+      value: true
+    evidence_template: "KMS key {resource_id} has a key policy statement granting access to any principal."
+    tags: [kms, exposure, iam]
+    remediation:
+      summary: "Remove the wildcard-principal statement from the key policy."
+      why_it_matters: "Any AWS principal (or, without a Condition, potentially anyone) currently has the cryptographic access this statement grants."
+      how_to_fix: "Scope the key policy's Principal to specific accounts/roles that genuinely need to use this key."
+    framework_mappings:
+      - framework: iso_27001
+        control: "A.8.3"
+        version: "2022"
+        status: verified
+        provenance: >-
+          ISO/IEC 27001:2022, Annex A, Control A.8.3 (Information access
+          restriction) — mapping technically reviewed against the control
+          objective and the configuration evaluated by this rule. A.8.3
+          requires access to information and application system functions
+          to be restricted in accordance with the access control policy.
+          Note what this rule is NOT about, since it lives in the encryption
+          domain: the key's cryptography is unaffected. What it detects is a
+          key POLICY granting use of that key to any principal, which is an
+          authorisation failure on the resource that guards the data.
+          This restates the rule's own primary control, which the
+          catalog merges.
+
+  - id: kms-key-pending-deletion
+    applies_to_resource_type: kms_key
+    framework: iso_27001
+    control_id: A.8.24
+    domain: encryption
+    severity: high
+    confidence: high
+    service: kms
+    version: "1.0.0"
+    title: "KMS key is scheduled for deletion"
+    description: "KeyState is PendingDeletion — the key (and, irreversibly, any data only encrypted under it) will be destroyed at the end of its waiting period."
+    rationale: "Key deletion is one of the few genuinely irreversible operations in AWS; a key scheduled for deletion that's still in use anywhere is a pending data-loss incident."
+    condition:
+      field: key_state
+      operator: equals
+      value: PendingDeletion
+    evidence_template: "KMS key {resource_id} is scheduled for deletion (state: {key_state})."
+    tags: [kms, availability]
+    remediation:
+      summary: "Confirm nothing still depends on this key, or cancel the deletion."
+      why_it_matters: "Once the waiting period elapses, this key and any data that can only be decrypted with it are permanently unrecoverable."
+      how_to_fix: "If the key is still in use, cancel the pending deletion immediately; if genuinely unused, verify no data was ever encrypted solely under it before letting deletion proceed."
+      automation_example: "aws kms cancel-key-deletion --key-id <key-id>"
+
+  - id: kms-key-not-customer-managed
+    applies_to_resource_type: kms_key
+    framework: iso_27001
+    control_id: A.8.24
+    domain: encryption
+    severity: low
+    confidence: low
+    service: kms
+    version: "1.0.0"
+    title: "Encryption relies on an AWS-managed key rather than a customer-managed key"
+    description: >
+      KeyManager is "AWS" rather than "CUSTOMER" — AWS-managed keys
+      cannot have a custom key policy, cannot be rotated on a custom
+      schedule, and cannot be restricted to specific principals beyond
+      the owning service.
+    rationale: "This is an informational/hygiene signal (LOW confidence, LOW severity) rather than a hard finding: AWS-managed keys are a legitimate, secure default for many workloads. It exists to help an account owner see, at a glance, where a customer-managed key would give more control."
+    condition:
+      field: key_manager
+      operator: equals
+      value: AWS
+    evidence_template: "KMS key {resource_id} is an AWS-managed key rather than a customer-managed key."
+    tags: [kms, hygiene]
+    remediation:
+      summary: "Consider a customer-managed key if this workload needs custom key policy, rotation schedule, or cross-account access control."
+      why_it_matters: "AWS-managed keys work correctly but offer no customization of policy, rotation, or grants — this is informational, not a defect."
+      how_to_fix: "If more control is needed, create a customer-managed key and update the consuming service to use it; otherwise no action is required."

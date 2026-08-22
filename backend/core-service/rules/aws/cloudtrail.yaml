@@ -1,0 +1,288 @@
+# CloudTrail rules (Phase 3B senior catalog).
+#
+# Grounded in blueprint §15: "multi-région, validation activée"
+# (compliant) vs "mono-région" (non-compliant). The last two rules use
+# the ACCESSES graph relationship (cloudtrail -> s3_bucket, wired by
+# infrastructure/cloud/aws/normalizers/cloudtrail.py whenever a trail
+# has an S3BucketName) to validate the security of the trail's own log
+# destination — a genuinely cross-resource question a single-resource
+# rule cannot answer.
+rules:
+  - id: cloudtrail-not-multi-region
+    applies_to_resource_type: cloudtrail
+    framework: iso_27001
+    control_id: A.8.15
+    domain: logging
+    severity: medium
+    confidence: high
+    service: cloudtrail
+    version: "1.1.0"
+    title: "CloudTrail trail is not multi-region"
+    description: "IsMultiRegionTrail is false — activity in regions other than the trail's home region is not captured."
+    rationale: "An attacker (or a misconfigured deployment) operating in a region this trail doesn't cover leaves no CloudTrail record at all."
+    condition:
+      field: is_multi_region_trail
+      operator: equals
+      value: false
+    evidence_template: "CloudTrail trail {resource_id} is single-region only."
+    tags: [cloudtrail, logging]
+    framework_mappings:
+      - framework: cis_aws
+        control: "3.1"
+        status: unresolved
+        rationale: >-
+          Control numbering is consistent with CIS AWS Foundations
+          Benchmark v1.5.0 or later (networking moved to section 5).
+          That is an inference from the numbering, not a verification
+          against the published benchmark text, so this mapping stays
+          unresolved until a maintainer checks it and records provenance.
+    remediation:
+      summary: "Convert the trail to multi-region."
+      why_it_matters: "Activity in any AWS region this trail doesn't cover is currently invisible to CloudTrail-based monitoring and investigation."
+      how_to_fix: "Update the trail to enable IsMultiRegionTrail."
+      automation_example: "aws cloudtrail update-trail --name <trail> --is-multi-region-trail"
+
+  - id: cloudtrail-log-validation-disabled
+    applies_to_resource_type: cloudtrail
+    framework: iso_27001
+    control_id: A.8.15
+    domain: logging
+    severity: medium
+    confidence: high
+    service: cloudtrail
+    version: "1.1.0"
+    title: "CloudTrail log file validation is disabled"
+    description: "LogFileValidationEnabled is false — delivered log files have no cryptographic integrity guarantee."
+    rationale: "Without validation, a party with write access to the log bucket could tamper with or delete log files without detection."
+    condition:
+      field: log_file_validation_enabled
+      operator: equals
+      value: false
+    evidence_template: "CloudTrail trail {resource_id} does not have log file validation enabled."
+    tags: [cloudtrail, logging, integrity]
+    framework_mappings:
+      - framework: cis_aws
+        control: "3.2"
+        status: unresolved
+        rationale: >-
+          Control numbering is consistent with CIS AWS Foundations
+          Benchmark v1.5.0 or later (networking moved to section 5).
+          That is an inference from the numbering, not a verification
+          against the published benchmark text, so this mapping stays
+          unresolved until a maintainer checks it and records provenance.
+    remediation:
+      summary: "Enable log file validation on the trail."
+      why_it_matters: "Delivered log files currently have no tamper-evidence; a compromised principal with bucket write access could alter the historical record undetected."
+      how_to_fix: "Enable log file validation on the trail."
+      automation_example: "aws cloudtrail update-trail --name <trail> --enable-log-file-validation"
+
+  - id: cloudtrail-logging-disabled
+    applies_to_resource_type: cloudtrail
+    framework: iso_27001
+    control_id: A.8.15
+    domain: logging
+    severity: critical
+    confidence: high
+    service: cloudtrail
+    version: "1.1.0"
+    title: "CloudTrail trail exists but is not actively logging"
+    description: "GetTrailStatus reports IsLogging=false — the trail is configured but not currently recording events."
+    rationale: "A trail that exists but isn't logging gives a false sense of coverage while producing zero actual audit records — worse than having no trail at all, because it isn't obviously missing."
+    condition:
+      field: is_logging
+      operator: equals
+      value: false
+    evidence_template: "CloudTrail trail {resource_id} is configured but is not currently logging."
+    tags: [cloudtrail, logging]
+    framework_mappings:
+      - framework: iso_27001
+        control: "A.8.15"
+        version: "2022"
+        status: verified
+        provenance: >-
+          ISO/IEC 27001:2022, Annex A, Control A.8.15 (Logging) — mapping
+          technically reviewed against the control objective and the
+          security behaviour evaluated by this rule. A.8.15 requires that
+          logs recording activities, exceptions and faults be produced,
+          kept and reviewed. A trail whose GetTrailStatus reports
+          IsLogging=false produces no records at all, which is the direct
+          negation of the control. This restates the rule's own primary
+          control, which the catalog merges.
+      - framework: cis_aws
+        control: "3.1"
+        version: "1.5.0"
+        status: verified
+        provenance: >-
+          CIS AWS Foundations Benchmark v1.5.0, Section 3.1 (Ensure
+          CloudTrail is enabled in all regions) — mapping technically
+          reviewed. The recommendation's audit procedure requires both
+          IsMultiRegionTrail and IsLogging to be true; this rule evaluates
+          the IsLogging half of that same recommendation, while
+          cloudtrail-not-multi-region evaluates the other half. Version
+          pinned because CIS renumbers sections between editions.
+      - framework: nist_csf
+        control: "PR.PS-04"
+        version: "2.0"
+        status: verified
+        provenance: >-
+          NIST Cybersecurity Framework 2.0, Subcategory PR.PS-04 (Log
+          records are generated and made available for continuous
+          monitoring) — mapping technically reviewed against the
+          subcategory outcome and the configuration evaluated by this
+          rule. A trail that is not logging generates no log records, so
+          the outcome PR.PS-04 describes is not achieved for the account
+          activity this trail was meant to cover.
+      - framework: nist_800_53
+        control: "AU-12"
+        version: "Rev. 5"
+        status: verified
+        provenance: >-
+          NIST SP 800-53 Rev. 5, Control AU-12 (Audit Record Generation) —
+          mapping technically reviewed. AU-12 requires the system to
+          provide audit record generation capability and to generate audit
+          records for the defined events. A trail in the IsLogging=false
+          state has the capability configured but generates no records,
+          which is the condition AU-12 exists to prevent.
+      - framework: soc_2
+        control: "CC7.2"
+        version: "2017"
+        status: verified
+        provenance: >-
+          AICPA Trust Services Criteria (2017, with 2022 points of focus),
+          Criterion CC7.2 — mapping technically reviewed. CC7.2 requires
+          the entity to monitor system components for anomalies indicative
+          of malicious acts and to analyse them. CloudTrail is the record
+          that monitoring of AWS control-plane activity is performed
+          against; with IsLogging=false there is nothing to monitor or
+          analyse, so the criterion cannot be met for this account's API
+          activity.
+    remediation:
+      summary: "Start logging on the trail."
+      why_it_matters: "No account activity is currently being recorded by this trail, despite it existing and appearing configured."
+      how_to_fix: "Start logging on the trail."
+      automation_example: "aws cloudtrail start-logging --name <trail>"
+
+  - id: cloudtrail-not-encrypted-with-kms
+    applies_to_resource_type: cloudtrail
+    framework: iso_27001
+    control_id: A.8.24
+    domain: encryption
+    severity: low
+    confidence: high
+    service: cloudtrail
+    version: "1.0.0"
+    title: "CloudTrail trail does not use KMS encryption for log files"
+    description: "No KmsKeyId is configured — delivered log files rely on Amazon S3-managed encryption (SSE-S3) rather than a customer-managed KMS key."
+    rationale: "SSE-KMS adds key-level access control and an audit trail of who decrypted log files, which SSE-S3 alone does not provide."
+    condition:
+      field: kms_key_id
+      operator: is_null
+    evidence_template: "CloudTrail trail {resource_id} does not use a KMS key to encrypt delivered log files."
+    tags: [cloudtrail, encryption]
+    remediation:
+      summary: "Configure the trail to use SSE-KMS with a customer-managed key."
+      why_it_matters: "Anyone with S3 read access to the log bucket can currently read log file contents without any additional KMS-level access control or audit trail."
+      how_to_fix: "Create (or reuse) a customer-managed KMS key with a policy scoped to CloudTrail and this account, and configure the trail to use it."
+      automation_example: "aws cloudtrail update-trail --name <trail> --kms-key-id <key-arn>"
+
+  - id: cloudtrail-logs-to-non-versioned-bucket
+    applies_to_resource_type: cloudtrail
+    framework: iso_27001
+    control_id: A.8.13
+    domain: logging
+    severity: high
+    confidence: medium
+    service: cloudtrail
+    version: "1.0.0"
+    title: "CloudTrail delivers logs to an S3 bucket without versioning enabled"
+    description: >
+      Cross-resource check using the ACCESSES graph relationship
+      (cloudtrail -> s3_bucket, from S3BucketName): true if the trail's
+      target bucket does not have versioning enabled.
+    rationale: "Without versioning on the log bucket, an overwritten or deleted log object is unrecoverable — undermining the trail's value as tamper-evident audit history regardless of the trail's own settings."
+    condition:
+      relationship: accesses
+      direction: outgoing
+      target_type: s3_bucket
+      where:
+        field: versioning_enabled
+        operator: equals
+        value: false
+    evidence_template: "CloudTrail trail {resource_id} delivers logs to bucket {s3_bucket_name}, which does not have versioning enabled."
+    tags: [cloudtrail, logging, s3, relationship, composite]
+    remediation:
+      summary: "Enable versioning on the trail's target S3 bucket."
+      why_it_matters: "A log object in this bucket that is overwritten or deleted (accidentally or maliciously) cannot currently be recovered."
+      how_to_fix: "Enable versioning on the target bucket (see the s3-bucket-versioning-disabled finding for that bucket)."
+
+  # PRIMARY CONTROL CORRECTED (traceability hardening, Cluster 1).
+  #   A.8.24 Use of cryptography -> A.8.3 Information access restriction
+  #
+  # This rule detects public reachability of stored information. It reads
+  # no cryptographic setting and its finding says nothing about whether
+  # anything is encrypted, so A.8.24 was simply the wrong control — one
+  # of nine public-access rules that inherited it as a catch-all (see
+  # docs/reports/compliance-mapping-audit.md 1.3, which identified the
+  # pattern and deliberately deferred the fix pending this correction).
+  #
+  # A.8.3 requires access to information to be restricted in accordance
+  # with the access control policy, which is exactly what is absent here.
+  #
+  # `version` is bumped so the change is traceable. Findings written
+  # before this carry the old rule_version AND the old control_id;
+  # findings after carry both new. Logical finding identity
+  # (tenant:account:resource:rule) is untouched, so this is the same
+  # finding re-cited rather than a new one.
+  - id: cloudtrail-logs-to-public-bucket
+    applies_to_resource_type: cloudtrail
+    framework: iso_27001
+    control_id: A.8.3
+    domain: logging
+    severity: critical
+    confidence: medium
+    service: cloudtrail
+    version: "1.1.0"
+    title: "CloudTrail delivers logs to a publicly exposed S3 bucket"
+    description: >
+      Cross-resource check using the ACCESSES graph relationship
+      (cloudtrail -> s3_bucket): true if the trail's target bucket is
+      public via ACL or bucket policy. Account activity logs — often
+      containing sensitive operational detail — would be readable by
+      anyone on the internet.
+    rationale: "Audit logs are themselves sensitive data (they can reveal account structure, resource names, and operational patterns useful for further attack); a public log bucket defeats the confidentiality of the entire audit trail."
+    condition:
+      relationship: accesses
+      direction: outgoing
+      target_type: s3_bucket
+      where:
+        or:
+          - field: public
+            operator: equals
+            value: true
+          - field: bucket_policy_allows_public_access
+            operator: equals
+            value: true
+    evidence_template: "CloudTrail trail {resource_id} delivers logs to bucket {s3_bucket_name}, which is publicly exposed."
+    tags: [cloudtrail, logging, s3, exposure, relationship, composite]
+    remediation:
+      summary: "Remove public access from the trail's target S3 bucket immediately."
+      why_it_matters: "This account's CloudTrail activity logs are currently readable by anyone on the internet."
+      how_to_fix: "Remove the public ACL grant and/or bucket policy statement on the target bucket (see the s3-bucket-public and s3-bucket-policy-allows-public-access findings for that bucket)."
+    framework_mappings:
+      - framework: iso_27001
+        control: "A.8.3"
+        version: "2022"
+        status: verified
+        provenance: >-
+          ISO/IEC 27001:2022, Annex A, Control A.8.3 (Information access
+          restriction) — mapping technically reviewed against the control
+          objective and the configuration evaluated by this rule. A.8.3
+          requires access to information and application system functions
+          to be restricted in accordance with the access control policy.
+          The rule traverses to the trail's destination bucket and fires when
+          that bucket is public. Audit logs are among the most sensitive
+          information an account holds — they describe every action taken in
+          it — and here they are readable without authorisation.
+          This restates the rule's own primary control, which the
+          catalog merges.
+

@@ -1,0 +1,170 @@
+# Azure RBAC identity rules.
+#
+# Exactly ONE rule, and that is the design. STEP 8C's job was the
+# identity FOUNDATION — principals, assignments, role definitions,
+# scopes — and this rule exists to prove that foundation is consumable
+# end to end. It is not the seed of an Azure RBAC catalog; a real one
+# needs decisions about tiering, break-glass accounts and exemptions
+# that nobody has made yet, and inventing them to raise the rule count
+# is how a CSPM starts reporting opinions as compliance failures.
+#
+# framework_mappings stay `unresolved`: no maintainer has checked these
+# against published CIS Azure text, and `verified` requires provenance
+# (STEP 7).
+#
+# CIS AZURE EDITION NOTE (compliance mapping audit, batch 3)
+# ---------------------------------------------------------
+# Every `cis_azure` mapping in this catalog was recorded WITHOUT a
+# benchmark edition. CIS Microsoft Azure Foundations renumbers sections
+# between editions, so a bare section number does not identify a
+# recommendation — it identifies a position in an edition nobody wrote
+# down. Those mappings therefore stay UNRESOLVED, and no batch has
+# upgraded one. See rules/azure/storage.yaml for the full note and
+# docs/reports/compliance-mapping-audit.md §2c.
+
+rules:
+  - id: azure-privileged-role-assigned-at-subscription-scope
+    applies_to_resource_type: azure_role_assignment
+    framework: iso_27001
+    control_id: A.8.2
+    # `iam`, not `identity`. This rule was the only one in the whole
+    # 77-rule catalog tagged `identity`; every other identity/RBAC rule
+    # — including azure-key-vault-rbac-authorization-disabled and
+    # azure-vm-no-managed-identity in this same provider — uses `iam`.
+    #
+    # It was not a harmless synonym. `domain` is a closed vocabulary at
+    # the AI Service boundary (contracts/ai_service/enums.RiskDomain),
+    # and `identity` is not in it, so every finding this rule produced
+    # was DROPPED from /findings/ai-contract — silently, because the list
+    # route swallowed the translation failure. A high-severity
+    # subscription-wide privilege finding reached the AI Service as
+    # absent, indistinguishable from compliant.
+    #
+    # Retagged to the value the rest of the catalog already uses rather
+    # than widening the boundary vocabulary, because widening it here
+    # would only move the rejection to the AI Service, which validates
+    # against its own copy of the enum.
+    domain: iam
+    severity: high
+    confidence: medium
+    service: authorization
+    version: "1.0.0"
+    title: "Privileged role assigned at subscription scope"
+    description: >-
+      A role assignment grants a role carrying the unrestricted
+      control-plane wildcard (`*`) across an entire subscription. Both
+      halves are required: an unrestricted role scoped to a single
+      resource group is narrower, and a scoped role at subscription
+      level is broad but bounded.
+      This describes GRANTED PERMISSION. It does not assert that the
+      principal has reached, or can reach, any particular resource —
+      RBAC is authorization evidence, not network reachability.
+    rationale: >-
+      Privilege is read from the role definition's own permissions, not
+      from its name. `role_name == "Owner"` would miss a custom role
+      with identical power and would fire on a harmless role someone
+      happened to name "Owner". `grants_all_actions` is computed from
+      the `actions` list Azure returned, and that list is preserved
+      alongside it so a reviewer can check our reading.
+    condition:
+      and:
+        # The scope half — derived by parsing the canonical scope id,
+        # never by matching on its text in YAML.
+        - field: is_subscription_scope
+          operator: is_true
+        # The privilege half — traverses to the role definition, which
+        # is the only resource that knows what the role can actually do.
+        - relationship: attached_to
+          direction: outgoing
+          target_type: azure_role_definition
+          where:
+            field: grants_all_actions
+            operator: is_true
+    evidence_template: >-
+      Role assignment {resource_id} grants a role with unrestricted
+      control-plane actions (*) at subscription scope. This states
+      granted permission, not confirmed access to any resource.
+    remediation:
+      summary: "Replace the subscription-wide privileged assignment with a narrower role and scope."
+      why_it_matters: >-
+        A principal with unrestricted actions across the subscription
+        can modify or delete anything in it, including the audit
+        settings that would record the change and the role assignments
+        that would revoke the access.
+      how_to_fix: >-
+        Assign the narrowest built-in role that covers the actual task,
+        at the narrowest scope that covers the actual resources —
+        usually a resource group rather than the subscription. Where
+        standing subscription-wide privilege is genuinely required, put
+        it behind time-bound activation rather than a permanent
+        assignment.
+      verification: >-
+        az role assignment list --subscription <id> --include-inherited
+        --query "[?scope=='/subscriptions/<id>']" and confirm no
+        remaining assignment references a role whose actions include '*'.
+    framework_mappings:
+      - framework: cis_azure
+        control: "1.23"
+        status: unresolved
+        rationale: >-
+          CIS Azure Foundations section 1 covers identity and access
+          management, but the mapping was recorded without a benchmark
+          edition and CIS renumbers sections between editions, so "1.23"
+          does not by itself identify a recommendation. Left unresolved
+          until a maintainer pins the edition against the published text.
+          See the CIS AZURE EDITION NOTE at the top of this file.
+      - framework: iso_27001
+        control: "A.8.2"
+        version: "2022"
+        status: verified
+        provenance: >-
+          ISO/IEC 27001:2022, Annex A, Control A.8.2 (Privileged access
+          rights) — mapping technically reviewed against the control
+          objective and the configuration evaluated by this rule. A.8.2
+          requires the allocation and use of privileged access rights to
+          be restricted and managed. This rule evidences exactly that
+          object and no more: a role assignment granting unrestricted
+          control-plane actions across a whole subscription is an
+          allocation of privileged rights that is neither restricted in
+          scope nor in capability. Note the boundary the rule itself
+          draws — it reports GRANTED PERMISSION, not reachability — which
+          is what makes A.8.2 the right control rather than a network or
+          access-enforcement one. This restates the rule's own primary
+          control, which the catalog merges.
+      - framework: nist_csf
+        control: "PR.AA-05"
+        version: "2.0"
+        status: verified
+        provenance: >-
+          NIST Cybersecurity Framework 2.0, Subcategory PR.AA-05 (Access
+          permissions, entitlements, and authorizations are defined in a
+          policy, managed, enforced, and reviewed, and incorporate the
+          principles of least privilege and separation of duties) —
+          mapping technically reviewed. A standing subscription-wide
+          wildcard assignment is the negation of least privilege, and
+          because it also covers the role assignments and audit settings
+          in that subscription, of separation of duties.
+      - framework: nist_800_53
+        control: "AC-6"
+        version: "Rev. 5"
+        status: verified
+        provenance: >-
+          NIST SP 800-53 Rev. 5, Control AC-6 (Least Privilege) — mapping
+          technically reviewed. AC-6 requires organizations to employ the
+          principle of least privilege, allowing only authorizations
+          necessary to accomplish assigned tasks. The rule reads privilege
+          from the role definition's own `actions` list rather than from
+          the role's name, so what it evidences is the authorization
+          itself, which is AC-6's object.
+      - framework: soc_2
+        control: "CC6.3"
+        version: "2017"
+        status: verified
+        provenance: >-
+          AICPA Trust Services Criteria (2017, with 2022 points of focus),
+          Criterion CC6.3 — mapping technically reviewed. CC6.3 covers
+          authorizing, modifying and removing access based on roles and
+          responsibilities, giving consideration to least privilege and
+          segregation of duties. A permanent subscription-scope wildcard
+          assignment gives consideration to neither.
+    tags: [azure, identity, rbac, privilege, relationship, composite]
